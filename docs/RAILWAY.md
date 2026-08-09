@@ -1,6 +1,6 @@
 # Deploying Le Projectionniste on Railway
 
-Railway can run Le Projectionniste as a continuously active background service. The repository contains no production secrets; configure them in Railway after deployment.
+Railway can run Le Projectionniste as a continuously active scheduler and serve its read-only mobile feed from the same process. The repository contains no production secrets; configure them in Railway after deployment.
 
 ## 1. Create the service
 
@@ -14,7 +14,7 @@ Railway can run Le Projectionniste as a continuously active background service. 
 npm start
 ```
 
-The bot is a background process and does not need a public HTTP domain.
+The scheduler itself runs in the background. Version 0.4.0 also serves the mobile feed over HTTP, so a public Railway domain is required for the companion app.
 
 ## 2. Add environment variables
 
@@ -46,6 +46,9 @@ REQUIRE_DOCUMENTARY_IMDB_ID=false
 INCLUDE_RETURNING_DOCUMENTARY_SEASONS=true
 WATCH_REGION=RO
 REQUIRE_STREAMING_PROVIDER=true
+API_ENABLED=true
+API_CORS_ORIGIN=*
+API_MAX_ITEMS=100
 STATE_FILE=/app/data/state.json
 ```
 
@@ -65,7 +68,7 @@ The matching variable must remain:
 STATE_FILE=/app/data/state.json
 ```
 
-Without a persistent volume, a deployment can erase the publication history and allow previously posted films, series, seasons, or documentaries to be selected again. Version 0.3.1 preserves the existing state file and all previously published films, series, seasons, and documentaries.
+Without a persistent volume, a deployment can erase both the publication history and the mobile feed. Version 0.4.0 preserves the existing state file and all previously published films, series, seasons, and documentaries.
 
 For bilingual output, keep these three values together:
 
@@ -77,12 +80,32 @@ TMDB_FALLBACK_LANGUAGE=ro-RO
 
 After deploying the bilingual update, use `npm run repost-tv` and `npm run repost-docs` through `railway ssh` if the current television and documentary selections must be published again. These commands do not delete the old Discord messages; remove the obsolete Romanian messages manually after checking the replacements.
 
-## 4. Verify the deployment
+## 4. Generate the public mobile API domain
+
+Open the service's **Settings → Networking → Public Networking** section and select **Generate Domain**. Railway creates an HTTPS address such as:
+
+```text
+https://your-service.up.railway.app
+```
+
+Do not create a fixed `PORT` variable unless you have a specific reason. Railway supplies it automatically, and Le Projectionniste listens on `0.0.0.0:$PORT`.
+
+Test these addresses in a browser after the deployment becomes active:
+
+```text
+https://your-service.up.railway.app/health
+https://your-service.up.railway.app/api/v1/releases
+```
+
+The second address must return the already-published selection from `/app/data/state.json`. It intentionally excludes webhook URLs, API keys, and Discord message IDs.
+
+## 5. Verify the deployment
 
 Open the Railway deployment logs. A successful start displays:
 
 ```text
 Le Projectionniste este activ. Fus orar: Europe/Bucharest
+API mobil activ: http://0.0.0.0:<port>/api/v1/releases
 ```
 
 The process must remain active for the built-in `node-cron` schedules to run. Use `railway ssh` and run publication commands inside `/app` when you want to publish manually; this ensures that `/app/data/state.json` on the persistent Railway Volume is updated. Do not publish from a separate local state file when Railway is the production instance.

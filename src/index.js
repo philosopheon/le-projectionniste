@@ -1,4 +1,5 @@
 import cron from "node-cron";
+import { startApiServer, stopApiServer } from "./api.js";
 import { config, validateConfig } from "./config.js";
 import { publishWeekly, refreshRatings } from "./jobs.js";
 
@@ -12,6 +13,7 @@ if (!cron.validate(config.refreshCron)) {
 }
 
 const running = new Set();
+const apiServer = await startApiServer(config);
 
 async function runExclusive(name, job) {
   if (running.has(name)) {
@@ -48,12 +50,17 @@ if (config.runOnStart) {
   void runExclusive("publicare", publishWeekly);
 }
 
-function shutdown(signal) {
+let shuttingDown = false;
+
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log(`\n${signal}: opresc Le Projectionniste.`);
   publishTask.stop();
   refreshTask.stop();
+  await stopApiServer(apiServer);
   process.exit(0);
 }
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));

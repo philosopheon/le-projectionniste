@@ -1,0 +1,194 @@
+import http from "node:http";
+
+import { loadState } from "./state.js";
+
+const API_VERSION = 1;
+
+function firstNonEmpty(...values) {
+  return values.find((value) => typeof value === "string" && value.trim())?.trim() ?? null;
+}
+
+function isoDate(item, kind) {
+  if (kind === "movie") return item.releaseDate ?? null;
+  if (kind === "series") return item.firstAirDate ?? null;
+  if (kind === "season") return item.seasonAirDate ?? null;
+  if (item.documentaryType === "movie") return item.releaseDate ?? null;
+  if (item.documentaryType === "season") return item.seasonAirDate ?? null;
+  return item.firstAirDate ?? null;
+}
+
+function subtitle(item, kind) {
+  if (kind === "movie") return "Movie / Film";
+  if (kind === "series") return "New series / Serial nou";
+  if (kind === "season") return `Season ${item.seasonNumber} / Sezonul ${item.seasonNumber}`;
+  if (item.documentaryType === "season") {
+    return `Documentary season ${item.seasonNumber} / Sezon documentar ${item.seasonNumber}`;
+  }
+  if (item.documentaryType === "series") return "Docuseries / Serie documentară";
+  return "Documentary film / Film documentar";
+}
+
+function publicRelease(entry, item, kind) {
+  if (!item || !item.tmdbId || !item.title) return null;
+
+  const primary = item.localizations?.primary ?? null;
+  const secondary = item.localizations?.secondary ?? null;
+  const platforms = item.providers?.subscription ?? [];
+
+  return {
+    id: kind === "season" || item.documentaryType === "season"
+      ? `${kind}:tmdb:${item.tmdbId}:season:${item.seasonNumber}`
+      : `${kind}:tmdb:${item.tmdbId}`,
+    kind,
+    documentaryType: kind === "documentary" ? item.documentaryType ?? null : null,
+    tmdbId: item.tmdbId,
+    imdbId: item.imdbId ?? entry.imdbId ?? null,
+    title: firstNonEmpty(primary?.title, item.title, item.originalTitle),
+    titleSecondary: firstNonEmpty(secondary?.title),
+    originalTitle: firstNonEmpty(item.originalTitle),
+    subtitle: subtitle(item, kind),
+    overview: firstNonEmpty(primary?.overview, item.overview),
+    overviewSecondary: firstNonEmpty(secondary?.overview),
+    releaseDate: isoDate(item, kind),
+    seasonNumber: item.seasonNumber ?? null,
+    posterUrl: item.posterUrl ?? null,
+    trailerUrl: item.trailerUrl ?? null,
+    tmdbUrl: item.tmdbUrl ?? null,
+    genres: primary?.genres?.length ? primary.genres : item.genres ?? [],
+    genresSecondary: secondary?.genres ?? [],
+    platforms: Array.isArray(platforms) ? platforms : [],
+    watchRegion: item.watchRegion ?? item.providers?.region ?? null,
+    ratings: {
+      imdb: entry.ratings?.imdb ?? null,
+      imdbVotes: entry.ratings?.imdbVotes ?? null,
+      rottenTomatoes: entry.ratings?.rottenTomatoes ?? null,
+      metacritic: entry.ratings?.metacritic ?? null
+    },
+    postedAt: entry.postedAt ?? null
+  };
+}
+
+function normalizeEntries(entries, itemKey, kind, maxItems) {
+  return Object.values(entries ?? {})
+    .map((entry) => publicRelease(entry, entry?.[itemKey], kind))
+    .filter(Boolean)
+    .sort((a, b) => String(b.postedAt ?? "").localeCompare(String(a.postedAt ?? "")))
+    .slice(0, maxItems);
+}
+
+export function buildPublicFeed(state, { maxItems = 100 } = {}) {
+  const categories = {
+    movies: normalizeEntries(state.posted, "movie", "movie", maxItems),
+    series: normalizeEntries(state.postedSeries, "series", "series", maxItems),
+    seasons: normalizeEntries(state.postedSeasons, "season", "season", maxItems),
+    documentaries: normalizeEntries(
+      state.postedDocumentaries,
+      "documentary",
+      "documentary",
+      maxItems
+    )
+  };
+  const releases = Object.values(categories)
+    .flat()
+    .sort((a, b) => {
+      const posted = String(b.postedAt ?? "").localeCompare(String(a.postedAt ?? ""));
+      return posted || String(b.releaseDate ?? "").localeCompare(String(a.releaseDate ?? ""));
+    });
+
+  return {
+    apiVersion: API_VERSION,
+    generatedAt: new Date().toISOString(),
+    source: "Le Projectionniste",
+    society: "Les Cinephiles",
+    count: releases.length,
+    releases,
+    categories
+  };
+}
+
+function sendJson(response, statusCode, body, corsOrigin) {
+  response.writeHead(statusCode, {
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Origin": corsOrigin,
+    "Cache-Control": statusCode === 200
+      ? "public, max-age=60, stale-while-revalidate=300"
+      : "no-store",
+    "Content-Type": "application/json; charset=utf-8",
+    "X-Content-Type-Options": "nosniff"
+  });
+  response.end(JSON.stringify(body));
+}
+
+export function createApiHandler(config) {
+  const corsOrigin = config.apiCorsOrigin || "*";
+
+  return async function apiHandler(request, response) {
+    if (request.method === "OPTIONS") {
+      response.writeHead(204, {
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Origin": corsOrigin
+      });
+      response.end();
+      return;
+    }
+
+    const requestUrl = new URL(request.url ?? "/", "http://localhost");
+    if (request.method !== "GET") {
+      sendJson(response, 405, { error: "Method not allowed" }, corsOrigin);
+      return;
+    }
+
+    if (requestUrl.pathname === "/health" || requestUrl.pathname === "/api/v1/health") {
+      sendJson(response, 200, {
+        status: "ok",
+        service: "le-projectionniste",
+        apiVersion: API_VERSION
+      }, corsOrigin);
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/v1/releases") {
+      try {
+        const state = await loadState(config.stateFile);
+        sendJson(response, 200, buildPublicFeed(state, {
+          maxItems: config.apiMaxItems ?? 100
+        }), corsOrigin);
+      } catch (error) {
+        console.error(`[api] ${error.stack ?? error.message}`);
+        sendJson(response, 500, { error: "The release feed is temporarily unavailable." }, corsOrigin);
+      }
+      return;
+    }
+
+    sendJson(response, 404, {
+      error: "Not found",
+      endpoints: ["/health", "/api/v1/releases"]
+    }, corsOrigin);
+  };
+}
+
+export async function startApiServer(config) {
+  if (config.apiEnabled === false) return null;
+
+  const server = http.createServer(createApiHandler(config));
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(config.port, "0.0.0.0", () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : config.port;
+  console.log(`API mobil activ: http://0.0.0.0:${port}/api/v1/releases`);
+  return server;
+}
+
+export async function stopApiServer(server) {
+  if (!server?.listening) return;
+  await new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+}

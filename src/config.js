@@ -67,6 +67,10 @@ export const config = Object.freeze({
   fallbackLanguage: text("TMDB_FALLBACK_LANGUAGE", "ro-RO"),
   ratingRefreshDays: integer("RATING_REFRESH_DAYS", 14, { min: 1, max: 90 }),
   runOnStart: boolean("RUN_ON_START", false),
+  apiEnabled: boolean("API_ENABLED", true),
+  port: integer("PORT", 3000, { min: 0, max: 65535 }),
+  apiCorsOrigin: text("API_CORS_ORIGIN", "*"),
+  apiMaxItems: integer("API_MAX_ITEMS", 100, { min: 1, max: 500 }),
   stateFile: path.resolve(process.cwd(), text("STATE_FILE", "data/state.json"))
 });
 

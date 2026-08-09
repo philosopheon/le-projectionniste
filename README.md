@@ -20,11 +20,11 @@
 
 ## About
 
-Le Projectionniste is a private, non-commercial Discord film-and-television curation bot created for **Le Cinephiles**, an independent film society.
+Le Projectionniste is a private, non-commercial Discord film-and-television curation bot created for **Les Cinephiles**, an independent film society.
 
 Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series, new seasons of existing series, and documentary premieres available by subscription in a configured country. It publishes separate curated film, television, and documentary selections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
 
-Version 0.3.1 adds bilingual Discord presentation. In `bilingual` mode, headings, dates, field labels, availability information, and status text are displayed in English and Romanian. When TMDb provides both translations, each card also includes separate English and Romanian synopses and localized genre names.
+Version 0.4.0 adds a read-only HTTP feed for the companion mobile application. It exposes only the already-published editorial selection, including TMDb poster URLs, public source links, platforms, and ratings. Discord message IDs, the webhook, and API keys are never returned. The bilingual Discord presentation introduced in 0.3.1 remains available.
 
 Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
@@ -51,14 +51,16 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 - stores message state locally to prevent duplicate posts.
 - supports English, Romanian, or bilingual English–Romanian Discord output;
 - provides explicit force-repost commands for replacing a current selection after changing presentation language.
+- serves the already-published selection to the mobile application through a versioned read-only API;
+- exposes public poster, rating, platform, and source data without exposing Discord or API secrets.
 
 ## How selection works
 
-Version 0.3.1 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
+Version 0.4.0 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
 
 A film opening in several monitored markets during the same week receives a stronger editorial signal. The algorithm does not automatically favor English-language films. It may publish fewer than 10 titles when a week does not contain enough well-documented releases.
 
-The television selection is regional. By default, version 0.3.1 publishes up to five completely new series whose first season premieres during the next seven days, plus up to five existing series whose season 2 or later starts in the same window. Only subscription services listed for Romania are accepted. A show with ordinary episodes airing during the week is not treated as a new-season premiere unless the season's own air date falls inside the window.
+The television selection is regional. By default, version 0.4.0 publishes up to five completely new series whose first season premieres during the next seven days, plus up to five existing series whose season 2 or later starts in the same window. Only subscription services listed for Romania are accepted. A show with ordinary episodes airing during the week is not treated as a new-season premiere unless the season's own air date falls inside the window.
 
 The documentary section combines up to five new documentary films, new docuseries, and season 2+ documentary premieres. A candidate must use TMDb's Documentary genre, have the essential editorial metadata, and be listed on a subscription platform in the configured region. Ratings for a docuseries or one of its seasons are explicitly labelled as overall series ratings. The bot may publish fewer titles when availability or essential metadata cannot be verified.
 
@@ -181,6 +183,25 @@ Repost commands intentionally bypass duplicate prevention and do not delete olde
 The bot can run on a computer that remains online or on a background hosting service. Railway deployment instructions are available in [docs/RAILWAY.md](docs/RAILWAY.md).
 
 Persistent storage is required for `data/state.json`; otherwise the bot may forget which films, series, seasons, and documentaries it has already published after a redeployment.
+
+## Mobile API
+
+While the scheduler is running, the same Node.js process serves two public, read-only endpoints:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Lightweight deployment health check |
+| `GET /api/v1/releases` | Published movies, series, seasons, and documentaries |
+
+The feed is generated from the persistent `STATE_FILE`; it does not perform a new TMDb search and does not publish anything to Discord. Configure the public behavior with:
+
+```env
+API_ENABLED=true
+API_CORS_ORIGIN=*
+API_MAX_ITEMS=100
+```
+
+Railway supplies `PORT` automatically. The server listens on `0.0.0.0:$PORT`, so do not hard-code a production port. The mobile app needs only the Railway HTTPS domain and never receives TMDb, OMDb, or Discord credentials.
 
 ## Security
 
