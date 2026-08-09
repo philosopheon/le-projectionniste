@@ -29,15 +29,28 @@ export function releaseWindow({ now = new Date(), timeZone = "Europe/Bucharest",
 }
 
 export function formatRomanianDate(isoDate) {
-  if (!isoDate) return "Data nu este anunțată";
+  return formatLocalizedDate(isoDate, "ro-RO", "Data nu este anunțată");
+}
+
+export function formatEnglishDate(isoDate) {
+  return formatLocalizedDate(isoDate, "en-US", "Date not announced");
+}
+
+export function formatLocalizedDate(isoDate, locale = "en-US", missingText = "Date not announced") {
+  if (!isoDate) return missingText;
   const [year, month, day] = isoDate.split("-").map(Number);
   if (!year || !month || !day) return isoDate;
-  return new Intl.DateTimeFormat("ro-RO", {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "UTC"
   }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+export function formatBilingualDate(isoDate) {
+  if (!isoDate) return "Date not announced / Data nu este anunțată";
+  return `${formatEnglishDate(isoDate)} / ${formatRomanianDate(isoDate)}`;
 }
 
 export function yearFromIso(isoDate) {

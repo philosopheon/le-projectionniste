@@ -28,6 +28,7 @@ function clients(config) {
       apiKey: config.tmdbApiKey,
       language: config.language,
       fallbackLanguage: config.fallbackLanguage,
+      includeSecondaryLanguage: config.outputLanguage === "bilingual",
       discoveryPages: config.discoveryPages,
       releaseMarkets: config.releaseMarkets
     }),
@@ -37,6 +38,13 @@ function clients(config) {
       username: config.botName,
       avatarUrl: config.botAvatarUrl
     })
+  };
+}
+
+function presentation(config, extra = {}) {
+  return {
+    outputLanguage: config.outputLanguage ?? "ro",
+    ...extra
   };
 }
 
@@ -405,7 +413,7 @@ async function collectDocumentaries(config, {
 }
 
 function printSeriesPreview(result, config) {
-  console.log(`\n${buildSeriesHeader(result.window, { watchRegion: config.watchRegion ?? "RO" })}`);
+  console.log(`\n${buildSeriesHeader(result.window, presentation(config, { watchRegion: config.watchRegion ?? "RO" }))}`);
   for (const { series, ratings } of result.series) {
     console.log(`\n${series.title} (${series.firstAirDate})`);
     console.log(`Platforme: ${series.providers.subscription.join(", ")}`);
@@ -416,7 +424,7 @@ function printSeriesPreview(result, config) {
 }
 
 function printReturningSeasonsPreview(result, config) {
-  console.log(`\n${buildReturningSeasonsHeader(result.window, { watchRegion: config.watchRegion ?? "RO" })}`);
+  console.log(`\n${buildReturningSeasonsHeader(result.window, presentation(config, { watchRegion: config.watchRegion ?? "RO" }))}`);
   for (const { season, ratings } of result.returningSeasons) {
     console.log(`\n${season.title} — Sezonul ${season.seasonNumber} (${season.seasonAirDate})`);
     console.log(`Platforme: ${season.providers.subscription.join(", ")}`);
@@ -439,7 +447,7 @@ function documentaryPremiereDate(item) {
 }
 
 function printDocumentariesPreview(result, config) {
-  console.log(`\n${buildDocumentariesHeader(result.window, { watchRegion: config.watchRegion ?? "RO" })}`);
+  console.log(`\n${buildDocumentariesHeader(result.window, presentation(config, { watchRegion: config.watchRegion ?? "RO" }))}`);
   for (const { documentary, ratings } of result.documentaries) {
     console.log(`\n${documentary.title} — ${documentaryTypeLabel(documentary)} (${documentaryPremiereDate(documentary)})`);
     console.log(`Platforme: ${documentary.providers.subscription.join(", ")}`);
@@ -474,7 +482,7 @@ export async function previewDocumentaries(config) {
 
 export async function preview(config) {
   const movieResult = await collectMovies(config);
-  console.log(buildHeader(movieResult.window));
+  console.log(buildHeader(movieResult.window, presentation(config)));
   for (const { movie, ratings } of movieResult.movies) {
     console.log(`\n${movie.title} (${movie.releaseDate})`);
     console.log(`IMDb: ${ratings.imdb ?? "N/A"} | Rotten Tomatoes: ${ratings.rottenTomatoes ?? "N/A"} | Metacritic: ${ratings.metacritic ?? "N/A"}`);
@@ -502,19 +510,23 @@ export async function preview(config) {
   };
 }
 
-async function publishSeriesSelection(config, discord, state) {
+async function publishSeriesSelection(config, discord, state, { force = false } = {}) {
   if (!(config.enableTv ?? true)) return { publishedSeries: 0, publishedSeasons: 0 };
-  const alreadyPostedSeries = new Set(Object.values(state.postedSeries).map((entry) => entry.tmdbId));
+  const alreadyPostedSeries = force
+    ? new Set()
+    : new Set(Object.values(state.postedSeries).map((entry) => entry.tmdbId));
   const seriesResult = await collectSeries(config, { excludeTmdbIds: alreadyPostedSeries });
   if (seriesResult.series.length) {
-    await discord.sendText(buildSeriesHeader(seriesResult.window, { watchRegion: config.watchRegion ?? "RO" }));
+    await discord.sendText(buildSeriesHeader(seriesResult.window, presentation(config, {
+      watchRegion: config.watchRegion ?? "RO"
+    })));
   }
 
   let publishedSeries = 0;
   for (const { series, ratings } of seriesResult.series) {
     try {
       const now = new Date();
-      const message = await discord.sendEmbed(buildSeriesEmbed(series, ratings, { updatedAt: now }));
+      const message = await discord.sendEmbed(buildSeriesEmbed(series, ratings, presentation(config, { updatedAt: now })));
       state.postedSeries[seriesStateKey(series.tmdbId)] = {
         tmdbId: series.tmdbId,
         imdbId: series.imdbId,
@@ -534,20 +546,22 @@ async function publishSeriesSelection(config, discord, state) {
 
   let publishedSeasons = 0;
   if (config.enableReturningSeasons ?? true) {
-    const alreadyPostedSeasons = new Set(
-      Object.values(state.postedSeasons).map((entry) => seasonStateKey(entry.tmdbId, entry.seasonNumber))
-    );
+    const alreadyPostedSeasons = force
+      ? new Set()
+      : new Set(
+          Object.values(state.postedSeasons).map((entry) => seasonStateKey(entry.tmdbId, entry.seasonNumber))
+        );
     const returningResult = await collectReturningSeasons(config, { excludeSeasonKeys: alreadyPostedSeasons });
     if (returningResult.returningSeasons.length) {
-      await discord.sendText(buildReturningSeasonsHeader(returningResult.window, {
+      await discord.sendText(buildReturningSeasonsHeader(returningResult.window, presentation(config, {
         watchRegion: config.watchRegion ?? "RO"
-      }));
+      })));
     }
 
     for (const { season, ratings } of returningResult.returningSeasons) {
       try {
         const now = new Date();
-        const message = await discord.sendEmbed(buildReturningSeasonEmbed(season, ratings, { updatedAt: now }));
+        const message = await discord.sendEmbed(buildReturningSeasonEmbed(season, ratings, presentation(config, { updatedAt: now })));
         state.postedSeasons[seasonStateKey(season.tmdbId, season.seasonNumber)] = {
           tmdbId: season.tmdbId,
           imdbId: season.imdbId,
@@ -570,14 +584,16 @@ async function publishSeriesSelection(config, discord, state) {
   return { publishedSeries, publishedSeasons };
 }
 
-async function publishDocumentarySelection(config, discord, state) {
+async function publishDocumentarySelection(config, discord, state, { force = false } = {}) {
   if (!(config.enableDocumentaries ?? true)) return 0;
-  const excludeDocumentaryKeys = new Set(Object.keys(state.postedDocumentaries));
-  const excludeMovieIds = new Set(Object.values(state.posted).map((entry) => entry.tmdbId));
-  const excludeSeriesIds = new Set(Object.values(state.postedSeries).map((entry) => entry.tmdbId));
-  const excludeSeasonKeys = new Set(
-    Object.values(state.postedSeasons).map((entry) => seasonStateKey(entry.tmdbId, entry.seasonNumber))
-  );
+  const excludeDocumentaryKeys = force ? new Set() : new Set(Object.keys(state.postedDocumentaries));
+  const excludeMovieIds = force ? new Set() : new Set(Object.values(state.posted).map((entry) => entry.tmdbId));
+  const excludeSeriesIds = force ? new Set() : new Set(Object.values(state.postedSeries).map((entry) => entry.tmdbId));
+  const excludeSeasonKeys = force
+    ? new Set()
+    : new Set(
+        Object.values(state.postedSeasons).map((entry) => seasonStateKey(entry.tmdbId, entry.seasonNumber))
+      );
   const result = await collectDocumentaries(config, {
     excludeDocumentaryKeys,
     excludeMovieIds,
@@ -585,14 +601,16 @@ async function publishDocumentarySelection(config, discord, state) {
     excludeSeasonKeys
   });
   if (result.documentaries.length) {
-    await discord.sendText(buildDocumentariesHeader(result.window, { watchRegion: config.watchRegion ?? "RO" }));
+    await discord.sendText(buildDocumentariesHeader(result.window, presentation(config, {
+      watchRegion: config.watchRegion ?? "RO"
+    })));
   }
 
   let publishedDocumentaries = 0;
   for (const { documentary, ratings } of result.documentaries) {
     try {
       const now = new Date();
-      const message = await discord.sendEmbed(buildDocumentaryEmbed(documentary, ratings, { updatedAt: now }));
+      const message = await discord.sendEmbed(buildDocumentaryEmbed(documentary, ratings, presentation(config, { updatedAt: now })));
       const key = documentaryStateKey(
         documentary.documentaryType,
         documentary.tmdbId,
@@ -619,19 +637,21 @@ async function publishDocumentarySelection(config, discord, state) {
   return publishedDocumentaries;
 }
 
-export async function publishWeekly(config) {
+export async function publishWeekly(config, { force = false } = {}) {
   const { discord } = clients(config);
   const state = await loadState(config.stateFile);
-  const alreadyPosted = new Set(Object.values(state.posted).map((entry) => entry.tmdbId));
+  const alreadyPosted = force
+    ? new Set()
+    : new Set(Object.values(state.posted).map((entry) => entry.tmdbId));
   const movieResult = await collectMovies(config, { excludeTmdbIds: alreadyPosted });
   const newMovies = movieResult.movies;
   let publishedMovies = 0;
 
-  if (newMovies.length) await discord.sendText(buildHeader(movieResult.window));
+  if (newMovies.length) await discord.sendText(buildHeader(movieResult.window, presentation(config)));
   for (const { movie, ratings } of newMovies) {
     try {
       const now = new Date();
-      const message = await discord.sendEmbed(buildMovieEmbed(movie, ratings, { updatedAt: now }));
+      const message = await discord.sendEmbed(buildMovieEmbed(movie, ratings, presentation(config, { updatedAt: now })));
       state.posted[stateKey(movie.tmdbId)] = {
         tmdbId: movie.tmdbId,
         imdbId: movie.imdbId,
@@ -649,8 +669,8 @@ export async function publishWeekly(config) {
     }
   }
 
-  const { publishedSeries, publishedSeasons } = await publishSeriesSelection(config, discord, state);
-  const publishedDocumentaries = await publishDocumentarySelection(config, discord, state);
+  const { publishedSeries, publishedSeasons } = await publishSeriesSelection(config, discord, state, { force });
+  const publishedDocumentaries = await publishDocumentarySelection(config, discord, state, { force });
 
   if (!publishedMovies && !publishedSeries && !publishedSeasons && !publishedDocumentaries) {
     console.log("Nu există filme, seriale, sezoane sau documentare noi de publicat în această fereastră.");
@@ -666,10 +686,10 @@ export async function publishWeekly(config) {
   };
 }
 
-export async function publishWeeklySeries(config) {
+export async function publishWeeklySeries(config, { force = false } = {}) {
   const { discord } = clients(config);
   const state = await loadState(config.stateFile);
-  const { publishedSeries, publishedSeasons } = await publishSeriesSelection(config, discord, state);
+  const { publishedSeries, publishedSeasons } = await publishSeriesSelection(config, discord, state, { force });
   console.log(`Au fost publicate ${publishedSeries} seriale noi și ${publishedSeasons} sezoane noi.`);
   return {
     published: publishedSeries + publishedSeasons,
@@ -678,12 +698,27 @@ export async function publishWeeklySeries(config) {
   };
 }
 
-export async function publishWeeklyDocumentaries(config) {
+export async function publishWeeklyDocumentaries(config, { force = false } = {}) {
   const { discord } = clients(config);
   const state = await loadState(config.stateFile);
-  const publishedDocumentaries = await publishDocumentarySelection(config, discord, state);
+  const publishedDocumentaries = await publishDocumentarySelection(config, discord, state, { force });
   console.log(`Au fost publicate ${publishedDocumentaries} documentare.`);
   return { published: publishedDocumentaries, publishedDocumentaries };
+}
+
+export async function republishWeekly(config) {
+  console.warn("Republicare forțată: mesajele vechi nu sunt șterse automat din Discord.");
+  return publishWeekly(config, { force: true });
+}
+
+export async function republishWeeklySeries(config) {
+  console.warn("Republicare TV forțată: mesajele vechi nu sunt șterse automat din Discord.");
+  return publishWeeklySeries(config, { force: true });
+}
+
+export async function republishWeeklyDocumentaries(config) {
+  console.warn("Republicare documentare forțată: mesajele vechi nu sunt șterse automat din Discord.");
+  return publishWeeklyDocumentaries(config, { force: true });
 }
 
 export async function refreshRatings(config) {
@@ -706,7 +741,7 @@ export async function refreshRatings(config) {
       const changed = JSON.stringify(ratings) !== JSON.stringify(entry.ratings);
       const now = new Date();
       if (changed) {
-        await discord.editEmbed(entry.messageId, buildMovieEmbed(entry.movie, ratings, { updatedAt: now }));
+        await discord.editEmbed(entry.messageId, buildMovieEmbed(entry.movie, ratings, presentation(config, { updatedAt: now })));
         entry.ratings = ratings;
         updatedMovies += 1;
         await sleep(1100);
@@ -735,7 +770,7 @@ export async function refreshRatings(config) {
       if (ratingsChanged || providersChanged) {
         entry.series.providers = providers;
         entry.series.watchRegion = providers.region;
-        await discord.editEmbed(entry.messageId, buildSeriesEmbed(entry.series, ratings, { updatedAt: now }));
+        await discord.editEmbed(entry.messageId, buildSeriesEmbed(entry.series, ratings, presentation(config, { updatedAt: now })));
         entry.ratings = ratings;
         updatedSeries += 1;
         await sleep(1100);
@@ -764,7 +799,7 @@ export async function refreshRatings(config) {
       if (ratingsChanged || providersChanged) {
         entry.season.providers = providers;
         entry.season.watchRegion = providers.region;
-        await discord.editEmbed(entry.messageId, buildReturningSeasonEmbed(entry.season, ratings, { updatedAt: now }));
+        await discord.editEmbed(entry.messageId, buildReturningSeasonEmbed(entry.season, ratings, presentation(config, { updatedAt: now })));
         entry.ratings = ratings;
         updatedSeasons += 1;
         await sleep(1100);
@@ -796,7 +831,7 @@ export async function refreshRatings(config) {
       if (ratingsChanged || providersChanged) {
         item.providers = providers;
         item.watchRegion = providers.region;
-        await discord.editEmbed(entry.messageId, buildDocumentaryEmbed(item, ratings, { updatedAt: now }));
+        await discord.editEmbed(entry.messageId, buildDocumentaryEmbed(item, ratings, presentation(config, { updatedAt: now })));
         entry.ratings = ratings;
         updatedDocumentaries += 1;
         await sleep(1100);

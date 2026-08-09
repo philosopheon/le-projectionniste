@@ -24,6 +24,8 @@ Le Projectionniste is a private, non-commercial Discord film-and-television cura
 
 Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series, new seasons of existing series, and documentary premieres available by subscription in a configured country. It publishes separate curated film, television, and documentary selections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
 
+Version 0.3.1 adds bilingual Discord presentation. In `bilingual` mode, headings, dates, field labels, availability information, and status text are displayed in English and Romanian. When TMDb provides both translations, each card also includes separate English and Romanian synopses and localized genre names.
+
 Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
 ## Features
@@ -47,14 +49,16 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 - marks unavailable scores as unrated instead of inventing values;
 - rechecks recently published films, series, seasons, and documentaries for rating and platform updates;
 - stores message state locally to prevent duplicate posts.
+- supports English, Romanian, or bilingual English–Romanian Discord output;
+- provides explicit force-repost commands for replacing a current selection after changing presentation language.
 
 ## How selection works
 
-Version 0.3.0 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
+Version 0.3.1 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
 
 A film opening in several monitored markets during the same week receives a stronger editorial signal. The algorithm does not automatically favor English-language films. It may publish fewer than 10 titles when a week does not contain enough well-documented releases.
 
-The television selection is regional. By default, version 0.3.0 publishes up to five completely new series whose first season premieres during the next seven days, plus up to five existing series whose season 2 or later starts in the same window. Only subscription services listed for Romania are accepted. A show with ordinary episodes airing during the week is not treated as a new-season premiere unless the season's own air date falls inside the window.
+The television selection is regional. By default, version 0.3.1 publishes up to five completely new series whose first season premieres during the next seven days, plus up to five existing series whose season 2 or later starts in the same window. Only subscription services listed for Romania are accepted. A show with ordinary episodes airing during the week is not treated as a new-season premiere unless the season's own air date falls inside the window.
 
 The documentary section combines up to five new documentary films, new docuseries, and season 2+ documentary premieres. A candidate must use TMDb's Documentary genre, have the essential editorial metadata, and be listed on a subscription platform in the configured region. Ratings for a docuseries or one of its seasons are explicitly labelled as overall series ratings. The bot may publish fewer titles when availability or essential metadata cannot be verified.
 
@@ -125,8 +129,9 @@ CANDIDATE_POOL=30
 MIN_RUNTIME=60
 REQUIRE_IMDB_ID=true
 RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
+OUTPUT_LANGUAGE=bilingual
 TMDB_LANGUAGE=en-US
-TMDB_FALLBACK_LANGUAGE=en-US
+TMDB_FALLBACK_LANGUAGE=ro-RO
 
 ENABLE_TV=true
 MAX_SERIES=5
@@ -147,7 +152,7 @@ REQUIRE_DOCUMENTARY_IMDB_ID=false
 INCLUDE_RETURNING_DOCUMENTARY_SEASONS=true
 ```
 
-Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANGUAGE=ro-RO` if you prefer Romanian titles and synopses when TMDb provides them.
+Country values in `RELEASE_MARKETS` use two-letter country codes. `OUTPUT_LANGUAGE` accepts `en`, `ro`, or `bilingual`. For bilingual output, keep `TMDB_LANGUAGE=en-US` and `TMDB_FALLBACK_LANGUAGE=ro-RO`; the two TMDb languages must be different.
 
 `WATCH_REGION` also uses a two-letter country code. Streaming availability varies by country; `RO` means that only subscription services listed for Romania are used in television and documentary selections. Set `ENABLE_RETURNING_SEASONS=false` to keep only completely new general series, or `INCLUDE_RETURNING_DOCUMENTARY_SEASONS=false` to omit returning docuseries seasons.
 
@@ -161,10 +166,15 @@ Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANG
 | `npm run post-now` | Publishes new films, series, seasons, and documentaries immediately |
 | `npm run post-tv` | Publishes only new series and returning seasons immediately |
 | `npm run post-docs` | Publishes only documentary premieres immediately |
+| `npm run repost-now` | Force-publishes the complete current selection again |
+| `npm run repost-tv` | Force-publishes the current TV selections again |
+| `npm run repost-docs` | Force-publishes the current documentary selection again |
 | `npm run refresh` | Rechecks and updates ratings and streaming platforms |
 | `npm start` | Starts the automatic scheduler |
 | `npm test` | Runs the automated test suite |
 | `npm run check` | Checks the Node.js entry points for syntax errors |
+
+Repost commands intentionally bypass duplicate prevention and do not delete older Discord messages. Remove the obsolete messages manually after confirming that the replacement posts are correct. The persistent state is updated to point to the newly published cards.
 
 ## Deployment
 

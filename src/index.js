@@ -42,6 +42,7 @@ const refreshTask = cron.schedule(
 
 console.log(`Le Projectionniste este activ. Fus orar: ${config.timezone}`);
 console.log(`Publicare: ${config.publishCron} | Actualizare scoruri: ${config.refreshCron}`);
+console.log(`Limbă Discord: ${config.outputLanguage} | TMDb: ${config.language} + ${config.fallbackLanguage}`);
 
 if (config.runOnStart) {
   void runExclusive("publicare", publishWeekly);

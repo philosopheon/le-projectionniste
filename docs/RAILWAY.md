@@ -27,8 +27,9 @@ OMDB_API_KEY=your_omdb_api_key
 TIMEZONE=Europe/Bucharest
 PUBLISH_CRON=0 18 * * 4
 REFRESH_CRON=30 18 * * *
+OUTPUT_LANGUAGE=bilingual
 TMDB_LANGUAGE=en-US
-TMDB_FALLBACK_LANGUAGE=en-US
+TMDB_FALLBACK_LANGUAGE=ro-RO
 ENABLE_TV=true
 MAX_SERIES=5
 TV_LOOKAHEAD_DAYS=7
@@ -64,7 +65,17 @@ The matching variable must remain:
 STATE_FILE=/app/data/state.json
 ```
 
-Without a persistent volume, a deployment can erase the publication history and allow previously posted films, series, seasons, or documentaries to be selected again. Version 0.3.0 upgrades the existing state file automatically and preserves all previously published films, series, and seasons.
+Without a persistent volume, a deployment can erase the publication history and allow previously posted films, series, seasons, or documentaries to be selected again. Version 0.3.1 preserves the existing state file and all previously published films, series, seasons, and documentaries.
+
+For bilingual output, keep these three values together:
+
+```env
+OUTPUT_LANGUAGE=bilingual
+TMDB_LANGUAGE=en-US
+TMDB_FALLBACK_LANGUAGE=ro-RO
+```
+
+After deploying the bilingual update, use `npm run repost-tv` and `npm run repost-docs` through `railway ssh` if the current television and documentary selections must be published again. These commands do not delete the old Discord messages; remove the obsolete Romanian messages manually after checking the replacements.
 
 ## 4. Verify the deployment
 
@@ -74,7 +85,7 @@ Open the Railway deployment logs. A successful start displays:
 Le Projectionniste este activ. Fus orar: Europe/Bucharest
 ```
 
-The process must remain active for the built-in `node-cron` schedules to run. Use `npm run post-now` locally when you want to review and publish a selection manually.
+The process must remain active for the built-in `node-cron` schedules to run. Use `railway ssh` and run publication commands inside `/app` when you want to publish manually; this ensures that `/app/data/state.json` on the persistent Railway Volume is updated. Do not publish from a separate local state file when Railway is the production instance.
 
 ## Updating
 
