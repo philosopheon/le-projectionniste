@@ -52,6 +52,13 @@ function preliminarySeriesScore(series) {
     + (series.overview ? 7 : 0);
 }
 
+export function findReturningSeasonPremieres(seasons = [], { startDate, endDate }) {
+  return seasons
+    .filter((season) => Number.isInteger(season?.season_number) && season.season_number > 1)
+    .filter((season) => season.air_date && season.air_date >= startDate && season.air_date <= endDate)
+    .sort((a, b) => String(a.air_date).localeCompare(String(b.air_date)) || a.season_number - b.season_number);
+}
+
 function mergeRegionalResults(responses, { startDate, endDate }) {
   const merged = new Map();
 
@@ -195,6 +202,26 @@ export class TMDbClient {
       .sort((a, b) => preliminarySeriesScore(b) - preliminarySeriesScore(a));
   }
 
+  async discoverReturningSeries({ startDate, endDate, watchRegion = "RO", requireStreamingProvider = true }) {
+    const requests = [];
+    for (let page = 1; page <= this.discoveryPages; page += 1) {
+      requests.push(this.request("/discover/tv", {
+        language: this.fallbackLanguage,
+        include_adult: "false",
+        include_null_first_air_dates: "false",
+        sort_by: "popularity.desc",
+        "air_date.gte": startDate,
+        "air_date.lte": endDate,
+        watch_region: watchRegion,
+        ...(requireStreamingProvider ? { with_watch_monetization_types: "flatrate" } : {}),
+        page: String(page)
+      }));
+    }
+
+    return uniqueById((await Promise.all(requests)).flatMap((response) => response.results ?? []))
+      .sort((a, b) => preliminarySeriesScore(b) - preliminarySeriesScore(a));
+  }
+
   async seriesDetails(seriesId, language) {
     return this.request(`/tv/${seriesId}`, {
       language,
@@ -253,5 +280,79 @@ export class TMDbClient {
       providers,
       watchRegion: providers.region
     };
+  }
+
+  async enrichReturningSeasons(summary, { startDate, endDate, watchRegion = "RO" }) {
+    const [localized, providers] = await Promise.all([
+      this.seriesDetails(summary.id, this.language),
+      this.getSeriesAvailability(summary.id, watchRegion)
+    ]);
+    const localizedPremieres = findReturningSeasonPremieres(localized.seasons, { startDate, endDate });
+    const localizedTrailer = chooseTrailer(localized.videos?.results);
+    const needsFallback = !localized.overview
+      || !localizedTrailer
+      || !localizedPremieres.length
+      || localizedPremieres.some((season) => !season.overview || !season.name);
+    const fallback = needsFallback && this.fallbackLanguage !== this.language
+      ? await this.seriesDetails(summary.id, this.fallbackLanguage)
+      : localized;
+    const fallbackPremieres = findReturningSeasonPremieres(fallback.seasons, { startDate, endDate });
+    const seasonNumbers = [...new Set([
+      ...localizedPremieres.map((season) => season.season_number),
+      ...fallbackPremieres.map((season) => season.season_number)
+    ])].sort((a, b) => a - b);
+    const localizedByNumber = new Map(localizedPremieres.map((season) => [season.season_number, season]));
+    const fallbackByNumber = new Map(fallbackPremieres.map((season) => [season.season_number, season]));
+    const trailer = localizedTrailer ?? chooseTrailer(fallback.videos?.results);
+    const runtimes = (localized.episode_run_time?.length
+      ? localized.episode_run_time
+      : fallback.episode_run_time ?? []).filter((runtime) => Number.isFinite(runtime) && runtime > 0);
+    const networks = (localized.networks?.length ? localized.networks : fallback.networks ?? [])
+      .map((network) => network.name)
+      .filter(Boolean);
+    const genres = (localized.genres?.length ? localized.genres : fallback.genres ?? [])
+      .map((genre) => genre.name);
+
+    return seasonNumbers.map((seasonNumber) => {
+      const localizedSeason = localizedByNumber.get(seasonNumber) ?? {};
+      const fallbackSeason = fallbackByNumber.get(seasonNumber) ?? {};
+      const season = localizedSeason.air_date ? localizedSeason : fallbackSeason;
+      const posterPath = localizedSeason.poster_path
+        ?? fallbackSeason.poster_path
+        ?? localized.poster_path
+        ?? fallback.poster_path
+        ?? summary.poster_path;
+
+      return {
+        tmdbId: summary.id,
+        imdbId: localized.external_ids?.imdb_id ?? fallback.external_ids?.imdb_id ?? null,
+        title: localized.name || fallback.name || summary.name,
+        originalTitle: localized.original_name || fallback.original_name || summary.original_name,
+        overview: localizedSeason.overview
+          || fallbackSeason.overview
+          || localized.overview
+          || fallback.overview
+          || "Sinopsisul nu este încă disponibil.",
+        seriesFirstAirDate: localized.first_air_date ?? fallback.first_air_date ?? summary.first_air_date,
+        seasonNumber,
+        seasonName: localizedSeason.name || fallbackSeason.name || `Sezonul ${seasonNumber}`,
+        seasonAirDate: season.air_date,
+        episodeCount: localizedSeason.episode_count ?? fallbackSeason.episode_count ?? null,
+        episodeRuntime: runtimes[0] ?? null,
+        numberOfSeasons: localized.number_of_seasons ?? fallback.number_of_seasons ?? null,
+        genres,
+        posterUrl: posterPath ? `${IMAGE_BASE}${posterPath}` : null,
+        trailerUrl: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
+        tmdbUrl: `https://www.themoviedb.org/tv/${summary.id}/season/${seasonNumber}`,
+        seriesTmdbUrl: `https://www.themoviedb.org/tv/${summary.id}`,
+        popularity: summary.popularity ?? 0,
+        voteAverage: summary.vote_average ?? 0,
+        voteCount: summary.vote_count ?? 0,
+        originalLanguage: summary.original_language ?? null,
+        networks,
+        providers,
+        watchRegion: providers.region
+      };
+    });
   }
 }

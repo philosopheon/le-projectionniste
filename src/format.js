@@ -136,3 +136,73 @@ export function buildSeriesEmbed(series, ratings, { updatedAt = new Date() } = {
     timestamp: updatedAt.toISOString()
   };
 }
+
+export function buildReturningSeasonsHeader({ startDate, endDate }, { watchRegion = "RO" } = {}) {
+  return [
+    "## 🔄 Sezoanele noi ale săptămânii",
+    `**${formatRomanianDate(startDate)} — ${formatRomanianDate(endDate)}**`,
+    `Sezoane noi ale unor seriale existente, disponibile prin abonament în **${regionName(watchRegion)}**.`,
+    "Selecție realizată de **Le Projectionniste** pentru societatea de film **Le Cinephiles**.",
+    "Date TV: **TMDb** • Disponibilitate: **JustWatch** • Scorurile afișate prin **OMDb** sunt ale serialului în ansamblu."
+  ].join("\n");
+}
+
+export function buildReturningSeasonEmbed(season, ratings, { updatedAt = new Date() } = {}) {
+  const providerLink = season.providers?.link;
+  const links = [
+    season.trailerUrl ? `[Trailer](${season.trailerUrl})` : null,
+    season.imdbId ? `[IMDb – serial](https://www.imdb.com/title/${season.imdbId}/)` : null,
+    `[TMDb – sezon](${season.tmdbUrl})`,
+    providerLink ? `[Unde poate fi urmărit](${providerLink})` : null
+  ].filter(Boolean).join(" • ");
+  const platforms = season.providers?.subscription?.length
+    ? season.providers.subscription.join(", ")
+    : "Disponibilitatea nu este încă listată";
+
+  const fields = [
+    { name: "🔄 Sezon", value: `Sezonul ${season.seasonNumber}`, inline: true },
+    { name: "🗓️ Premiera sezonului", value: formatRomanianDate(season.seasonAirDate), inline: true },
+    {
+      name: `📺 Disponibil în ${regionName(season.watchRegion ?? season.providers?.region ?? "RO")}`,
+      value: truncate(platforms, 1024),
+      inline: false
+    },
+    { name: "🎞️ Episoade", value: season.episodeCount ? String(season.episodeCount) : "Neanunțate", inline: true },
+    { name: "⏱️ Durată episod", value: season.episodeRuntime ? `${season.episodeRuntime} min` : "Neanunțată", inline: true },
+    { name: "🎭 Genuri", value: season.genres?.length ? season.genres.join(", ") : "Neanunțate", inline: false },
+    {
+      name: "⭐ IMDb (serial)",
+      value: ratings.imdb ? `${ratings.imdb}/10${ratings.imdbVotes ? ` · ${ratings.imdbVotes} voturi` : ""}` : "Încă neevaluat",
+      inline: true
+    },
+    { name: "🍅 Rotten Tomatoes (serial)", value: rating(ratings.rottenTomatoes), inline: true },
+    { name: "Ⓜ️ Metacritic (serial)", value: rating(ratings.metacritic), inline: true }
+  ];
+
+  if (season.seasonName && !new RegExp(`^(season|sezonul?)\\s*${season.seasonNumber}$`, "i").test(season.seasonName)) {
+    fields.push({ name: "📖 Titlul sezonului", value: truncate(season.seasonName, 256), inline: false });
+  }
+  if (season.networks?.length) {
+    fields.push({ name: "📡 Rețea originală", value: truncate(season.networks.join(", "), 1024), inline: false });
+  }
+  if (season.originalTitle && season.originalTitle !== season.title) {
+    fields.push({ name: "📺 Titlu original", value: truncate(season.originalTitle, 256), inline: false });
+  }
+
+  return {
+    color: GOLD,
+    title: truncate(`🔄 ${season.title} — Sezonul ${season.seasonNumber}`, 256),
+    url: season.tmdbUrl,
+    description: `${truncate(season.overview, 900)}\n\n${links}`,
+    fields,
+    ...(season.posterUrl ? { thumbnail: { url: season.posterUrl } } : {}),
+    footer: {
+      text: `Le Cinephiles • Platforme: JustWatch via TMDb • Scoruri generale ale serialului: OMDb • Verificat ${new Intl.DateTimeFormat("ro-RO", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Europe/Bucharest"
+      }).format(updatedAt)}`
+    },
+    timestamp: updatedAt.toISOString()
+  };
+}

@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   editorialScore,
   qualifiesForSelection,
+  qualifiesReturningSeasonForSelection,
   qualifiesSeriesForSelection,
+  returningSeasonEditorialScore,
   seriesEditorialScore
 } from "../src/jobs.js";
 
@@ -67,6 +69,32 @@ test("clasamentul TV favorizează platformele și ratingurile disponibile", () =
     imdb: "8.0",
     imdbVotes: "20,000",
     rottenTomatoes: "92%"
+  });
+  assert.ok(strong > basic);
+});
+
+const completeSeason = {
+  ...completeSeries,
+  seriesFirstAirDate: "2021-04-10",
+  seasonNumber: 3,
+  seasonName: "A treia etapă",
+  seasonAirDate: "2026-08-14",
+  episodeCount: 8
+};
+
+test("filtrul pentru sezoane păstrează numai premierele sezonului 2+ cu platformă", () => {
+  assert.equal(qualifiesReturningSeasonForSelection(completeSeason, { requireStreamingProvider: true }), true);
+  assert.equal(qualifiesReturningSeasonForSelection({ ...completeSeason, seasonNumber: 1 }, { requireStreamingProvider: true }), false);
+  assert.equal(qualifiesReturningSeasonForSelection({ ...completeSeason, seasonAirDate: null }, { requireStreamingProvider: true }), false);
+  assert.equal(qualifiesReturningSeasonForSelection({ ...completeSeason, providers: { subscription: [] } }, { requireStreamingProvider: true }), false);
+});
+
+test("clasamentul sezoanelor favorizează metadatele și scorurile disponibile", () => {
+  const basic = returningSeasonEditorialScore({ ...completeSeason, episodeCount: null }, {});
+  const strong = returningSeasonEditorialScore(completeSeason, {
+    imdb: "8.5",
+    imdbVotes: "80,000",
+    rottenTomatoes: "96%"
   });
   assert.ok(strong > basic);
 });
