@@ -196,3 +196,66 @@ test("cardul unui sezon documentar marchează scorurile ca generale ale seriei",
   assert.equal(embed.fields.find((field) => field.name === "⭐ IMDb (serie)").value, "8.6/10");
   assert.match(embed.footer.text, /seria în ansamblu/);
 });
+
+test("modul bilingv afișează engleza și româna în același card Discord", () => {
+  const documentary = {
+    tmdbId: 50,
+    imdbId: "tt5050505",
+    documentaryType: "season",
+    title: "Cinema Stories",
+    originalTitle: "Cinema Stories",
+    overview: "A season about cinema.",
+    seriesFirstAirDate: "2020-01-10",
+    seasonNumber: 3,
+    seasonName: "New Screens",
+    seasonAirDate: "2026-08-12",
+    episodeCount: 6,
+    episodeRuntime: 48,
+    genres: ["Documentary"],
+    genreIds: [99],
+    tmdbUrl: "https://www.themoviedb.org/tv/50/season/3",
+    providers: { region: "RO", subscription: ["HBO Max"] },
+    watchRegion: "RO",
+    localizations: {
+      primary: {
+        language: "en-US",
+        title: "Cinema Stories",
+        overview: "A new season exploring the history of cinema.",
+        genres: ["Documentary"],
+        seasonName: "New Screens"
+      },
+      secondary: {
+        language: "ro-RO",
+        title: "Povești din cinema",
+        overview: "Un nou sezon despre istoria cinematografiei.",
+        genres: ["Documentar"],
+        seasonName: "Ecrane noi"
+      }
+    }
+  };
+  const embed = buildDocumentaryEmbed(documentary, {
+    imdb: "8.4",
+    imdbVotes: "12,000"
+  }, {
+    outputLanguage: "bilingual",
+    updatedAt: new Date("2026-08-08T10:00:00Z")
+  });
+  const header = buildDocumentariesHeader(
+    { startDate: "2026-08-09", endDate: "2026-08-15" },
+    { watchRegion: "RO", outputLanguage: "bilingual" }
+  );
+
+  assert.match(embed.title, /Cinema Stories/);
+  assert.match(embed.title, /Season 3 \/ Sezonul 3/);
+  assert.match(embed.description, /English/);
+  assert.match(embed.description, /A new season exploring/);
+  assert.match(embed.description, /Română/);
+  assert.match(embed.description, /Un nou sezon/);
+  assert.match(embed.fields.find((field) => field.name.includes("Genres")).value, /Documentary/);
+  assert.match(embed.fields.find((field) => field.name.includes("Genres")).value, /Documentar/);
+  assert.equal(embed.fields.find((field) => field.name.includes("IMDb")).value, "8.4/10 · 12,000 votes / voturi");
+  assert.match(header, /New documentaries of the week/);
+  assert.match(header, /Documentarele noi ale săptămânii/);
+  assert.match(header, /August 9, 2026/);
+  assert.match(header, /9 august 2026/);
+});

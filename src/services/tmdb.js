@@ -21,6 +21,24 @@ function providerNames(items = []) {
   return [...new Map(providers.map((provider) => [provider.provider_id ?? provider.provider_name, provider.provider_name])).values()];
 }
 
+function movieLocalization(payload = {}, language = "") {
+  return {
+    language,
+    title: payload.title || "",
+    overview: payload.overview || "",
+    genres: (payload.genres ?? []).map((genre) => genre.name).filter(Boolean)
+  };
+}
+
+function seriesLocalization(payload = {}, language = "") {
+  return {
+    language,
+    title: payload.name || "",
+    overview: payload.overview || "",
+    genres: (payload.genres ?? []).map((genre) => genre.name).filter(Boolean)
+  };
+}
+
 export function normalizeWatchProviders(payload = {}, watchRegion = "RO") {
   const region = String(watchRegion || "RO").toUpperCase();
   const availability = payload.results?.[region] ?? {};
@@ -99,14 +117,16 @@ function mergeRegionalResults(responses, { startDate, endDate }) {
 export class TMDbClient {
   constructor({
     apiKey,
-    language = "ro-RO",
-    fallbackLanguage = "en-US",
+    language = "en-US",
+    fallbackLanguage = "ro-RO",
+    includeSecondaryLanguage = false,
     discoveryPages = 2,
     releaseMarkets = ["US", "GB", "FR", "DE", "IT", "ES", "RO", "CA", "AU", "JP", "KR", "IN"]
   }) {
     this.apiKey = apiKey;
     this.language = language;
     this.fallbackLanguage = fallbackLanguage;
+    this.includeSecondaryLanguage = includeSecondaryLanguage;
     this.discoveryPages = discoveryPages;
     this.releaseMarkets = releaseMarkets;
   }
@@ -152,7 +172,8 @@ export class TMDbClient {
     const localized = await this.details(summary.id, this.language);
     const localizedTrailer = chooseTrailer(localized.videos?.results);
     const needsFallback = !localized.overview || !localizedTrailer;
-    const fallback = needsFallback && this.fallbackLanguage !== this.language
+    const fetchedFallback = (needsFallback || this.includeSecondaryLanguage) && this.fallbackLanguage !== this.language;
+    const fallback = fetchedFallback
       ? await this.details(summary.id, this.fallbackLanguage)
       : localized;
 
@@ -178,7 +199,13 @@ export class TMDbClient {
       voteCount: summary.vote_count ?? 0,
       originalLanguage: summary.original_language ?? null,
       releaseMarkets: summary.releaseMarkets ?? [],
-      marketReleaseDates: summary.marketReleaseDates ?? {}
+      marketReleaseDates: summary.marketReleaseDates ?? {},
+      localizations: {
+        primary: movieLocalization(localized, this.language),
+        secondary: fetchedFallback
+          ? movieLocalization(fallback, this.fallbackLanguage)
+          : null
+      }
     };
   }
 
@@ -303,7 +330,8 @@ export class TMDbClient {
     ]);
     const localizedTrailer = chooseTrailer(localized.videos?.results);
     const needsFallback = !localized.overview || !localizedTrailer;
-    const fallback = needsFallback && this.fallbackLanguage !== this.language
+    const fetchedFallback = (needsFallback || this.includeSecondaryLanguage) && this.fallbackLanguage !== this.language;
+    const fallback = fetchedFallback
       ? await this.seriesDetails(summary.id, this.fallbackLanguage)
       : localized;
 
@@ -339,7 +367,13 @@ export class TMDbClient {
       originalLanguage: summary.original_language ?? null,
       networks,
       providers,
-      watchRegion: providers.region
+      watchRegion: providers.region,
+      localizations: {
+        primary: seriesLocalization(localized, this.language),
+        secondary: fetchedFallback
+          ? seriesLocalization(fallback, this.fallbackLanguage)
+          : null
+      }
     };
   }
 
@@ -354,7 +388,8 @@ export class TMDbClient {
       || !localizedTrailer
       || !localizedPremieres.length
       || localizedPremieres.some((season) => !season.overview || !season.name);
-    const fallback = needsFallback && this.fallbackLanguage !== this.language
+    const fetchedFallback = (needsFallback || this.includeSecondaryLanguage) && this.fallbackLanguage !== this.language;
+    const fallback = fetchedFallback
       ? await this.seriesDetails(summary.id, this.fallbackLanguage)
       : localized;
     const fallbackPremieres = findReturningSeasonPremieres(fallback.seasons, { startDate, endDate });
@@ -416,7 +451,21 @@ export class TMDbClient {
         originalLanguage: summary.original_language ?? null,
         networks,
         providers,
-        watchRegion: providers.region
+        watchRegion: providers.region,
+        localizations: {
+          primary: {
+            ...seriesLocalization(localized, this.language),
+            overview: localizedSeason.overview || localized.overview || "",
+            seasonName: localizedSeason.name || ""
+          },
+          secondary: fetchedFallback
+            ? {
+                ...seriesLocalization(fallback, this.fallbackLanguage),
+                overview: fallbackSeason.overview || fallback.overview || "",
+                seasonName: fallbackSeason.name || ""
+              }
+            : null
+        }
       };
     });
   }

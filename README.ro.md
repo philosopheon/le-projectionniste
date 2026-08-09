@@ -1,8 +1,10 @@
-# Le Projectionniste v0.3.0 — Documentary Edition
+# Le Projectionniste v0.3.1 — Bilingual Edition
 
 [English documentation](README.md)
 
 **Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi, noile sezoane și documentarele disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
+
+Versiunea 0.3.1 introduce prezentarea bilingvă engleză–română. Antetele, datele, etichetele, disponibilitatea și mesajele de stare apar în ambele limbi, iar atunci când TMDb oferă traducerile necesare, fiecare card include separat sinopsisul și genurile în engleză și română.
 
 ## Ce face
 
@@ -25,6 +27,8 @@
 - verifică zilnic, timp de 14 zile, dacă au apărut ratinguri sau platforme noi;
 - editează mesajele existente când scorurile se schimbă;
 - păstrează o evidență locală pentru a nu publica de două ori același film, serial, sezon sau documentar.
+- poate publica în engleză, română sau în modul bilingv engleză–română;
+- oferă comenzi controlate de republicare după schimbarea limbii de prezentare.
 
 ## O precizare despre Rotten Tomatoes
 
@@ -32,7 +36,7 @@ OMDb oferă de regulă Tomatometer-ul Rotten Tomatoes disponibil pentru film. Au
 
 ## 1. Pregătirea canalului Discord
 
-În categoria **LA PROGRAMMATION**, creează un canal text numit:
+În categoria **LE FOYER**, creează un canal text numit:
 
 `#nouveautes-cinema`
 
@@ -68,7 +72,12 @@ Cheile nu se introduc în cod și nu se trimit în conversații. Ele sunt păstr
 DISCORD_WEBHOOK_URL=webhook-ul_copiat_din_discord
 TMDB_API_KEY=cheia_ta_tmdb
 OMDB_API_KEY=cheia_ta_omdb
+OUTPUT_LANGUAGE=bilingual
+TMDB_LANGUAGE=en-US
+TMDB_FALLBACK_LANGUAGE=ro-RO
 ```
+
+`OUTPUT_LANGUAGE` acceptă valorile `en`, `ro` și `bilingual`. Pentru carduri bilingve, păstrează engleza drept limbă principală TMDb și româna drept limbă secundară, ca în exemplul de mai sus.
 
 6. Deschide Terminal sau PowerShell în folderul proiectului.
 7. Rulează:
@@ -157,13 +166,18 @@ REFRESH_CRON=30 18 * * *
 | `npm.cmd run post-now` | Publică imediat filmele, serialele, sezoanele și documentarele noi |
 | `npm.cmd run post-tv` | Publică numai serialele și sezoanele noi |
 | `npm.cmd run post-docs` | Publică numai documentarele noi |
+| `npm.cmd run repost-now` | Republică forțat întreaga selecție curentă |
+| `npm.cmd run repost-tv` | Republică forțat serialele și sezoanele curente |
+| `npm.cmd run repost-docs` | Republică forțat documentarele curente |
 | `npm.cmd run refresh` | Verifică și actualizează ratingurile și platformele |
 | `npm.cmd start` | Pornește programarea automată |
 | `npm.cmd test` | Rulează testele locale |
 
+Comenzile `repost-*` ignoră intenționat protecția împotriva duplicatelor și nu șterg mesajele Discord mai vechi. Șterge manual publicațiile înlocuite numai după ce verifici noile carduri. Istoricul persistent va indica apoi noile mesaje.
+
 ## Cum interpretăm „lansări internaționale”
 
-Versiunea 0.3.0 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
+Versiunea 0.3.1 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
 
 Botul caută mai mulți candidați decât publică și păstrează numai lungmetrajele care au suficiente informații verificabile. Poate publica mai puțin de 10 titluri dacă săptămâna nu conține suficiente premiere relevante.
 
@@ -180,7 +194,7 @@ RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 
 ## Cum sunt selectate serialele
 
-Versiunea 0.3.0 păstrează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
+Versiunea 0.3.1 păstrează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
 
 Ambele selecții cer poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă. Pentru un sezon nou, IMDb, Rotten Tomatoes și Metacritic sunt prezentate explicit ca scoruri ale serialului în ansamblu, deoarece OMDb nu garantează scoruri separate pentru fiecare sezon.
 
@@ -200,7 +214,7 @@ REQUIRE_STREAMING_PROVIDER=true
 
 ## Cum sunt selectate documentarele
 
-Versiunea 0.3.0 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
+Versiunea 0.3.1 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
 
 Documentarele selectate nu mai apar în secțiunile generale de filme sau seriale. Pentru docuserii și sezoanele lor, scorurile IMDb, Rotten Tomatoes și Metacritic sunt marcate ca scoruri ale seriei în ansamblu.
 

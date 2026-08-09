@@ -6,6 +6,9 @@ import {
   publishWeekly,
   publishWeeklyDocumentaries,
   publishWeeklySeries,
+  republishWeekly,
+  republishWeeklyDocumentaries,
+  republishWeeklySeries,
   refreshRatings
 } from "./jobs.js";
 
@@ -30,11 +33,20 @@ try {
   } else if (command === "publish-docs") {
     validateConfig();
     await publishWeeklyDocumentaries(config);
+  } else if (command === "republish") {
+    validateConfig();
+    await republishWeekly(config);
+  } else if (command === "republish-tv") {
+    validateConfig();
+    await republishWeeklySeries(config);
+  } else if (command === "republish-docs") {
+    validateConfig();
+    await republishWeeklyDocumentaries(config);
   } else if (command === "refresh") {
     validateConfig();
     await refreshRatings(config);
   } else {
-    throw new Error(`Comandă necunoscută: ${command}. Folosește preview, preview-tv, preview-docs, publish, publish-tv, publish-docs sau refresh.`);
+    throw new Error(`Comandă necunoscută: ${command}. Folosește preview, preview-tv, preview-docs, publish, publish-tv, publish-docs, republish, republish-tv, republish-docs sau refresh.`);
   }
 } catch (error) {
   console.error(`Eroare: ${error.message}`);

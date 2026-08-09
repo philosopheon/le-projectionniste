@@ -62,8 +62,9 @@ export const config = Object.freeze({
   includeReturningDocumentarySeasons: boolean("INCLUDE_RETURNING_DOCUMENTARY_SEASONS", true),
   watchRegion: text("WATCH_REGION", "RO").toUpperCase(),
   requireStreamingProvider: boolean("REQUIRE_STREAMING_PROVIDER", true),
-  language: text("TMDB_LANGUAGE", "ro-RO"),
-  fallbackLanguage: text("TMDB_FALLBACK_LANGUAGE", "en-US"),
+  outputLanguage: text("OUTPUT_LANGUAGE", "bilingual").toLowerCase(),
+  language: text("TMDB_LANGUAGE", "en-US"),
+  fallbackLanguage: text("TMDB_FALLBACK_LANGUAGE", "ro-RO"),
   ratingRefreshDays: integer("RATING_REFRESH_DAYS", 14, { min: 1, max: 90 }),
   runOnStart: boolean("RUN_ON_START", false),
   stateFile: path.resolve(process.cwd(), text("STATE_FILE", "data/state.json"))
@@ -109,5 +110,13 @@ export function validateConfig({ requireDiscord = true } = {}) {
 
   if (!/^[A-Z]{2}$/.test(config.watchRegion)) {
     throw new Error("WATCH_REGION trebuie să fie un cod de țară din două litere, de exemplu RO.");
+  }
+
+  if (!["en", "ro", "bilingual"].includes(config.outputLanguage)) {
+    throw new Error("OUTPUT_LANGUAGE trebuie să fie en, ro sau bilingual.");
+  }
+
+  if (config.outputLanguage === "bilingual" && config.language === config.fallbackLanguage) {
+    throw new Error("Pentru OUTPUT_LANGUAGE=bilingual, TMDB_LANGUAGE și TMDB_FALLBACK_LANGUAGE trebuie să fie diferite.");
   }
 }

@@ -62,6 +62,50 @@ test("enrichMovie folosește limba de rezervă pentru sinopsis și trailer", asy
   assert.deepEqual(result.releaseMarkets, ["FR", "RO"]);
 });
 
+test("enrichMovie păstrează ambele localizări în modul bilingv", async () => {
+  const client = new TMDbClient({
+    apiKey: "test",
+    language: "en-US",
+    fallbackLanguage: "ro-RO",
+    includeSecondaryLanguage: true
+  });
+  const requestedLanguages = [];
+  client.details = async (_id, language) => {
+    requestedLanguages.push(language);
+    return language === "en-US"
+      ? {
+          title: "Cinema Stories",
+          original_title: "Cinema Stories",
+          overview: "An English overview.",
+          runtime: 90,
+          release_date: "2026-08-12",
+          genres: [{ id: 99, name: "Documentary" }],
+          external_ids: { imdb_id: "tt5050" },
+          videos: { results: [{ site: "YouTube", type: "Trailer", key: "test" }] }
+        }
+      : {
+          title: "Povești din cinema",
+          original_title: "Cinema Stories",
+          overview: "Un sinopsis în română.",
+          genres: [{ id: 99, name: "Documentar" }],
+          external_ids: { imdb_id: "tt5050" },
+          videos: { results: [] }
+        };
+  };
+
+  const result = await client.enrichMovie({
+    id: 50,
+    release_date: "2026-08-12",
+    releaseMarkets: ["RO"]
+  });
+
+  assert.deepEqual(requestedLanguages, ["en-US", "ro-RO"]);
+  assert.equal(result.localizations.primary.overview, "An English overview.");
+  assert.equal(result.localizations.secondary.overview, "Un sinopsis în română.");
+  assert.deepEqual(result.localizations.primary.genres, ["Documentary"]);
+  assert.deepEqual(result.localizations.secondary.genres, ["Documentar"]);
+});
+
 test("discoverDocumentaryMovies filtrează genul documentar și streamingul din România", async () => {
   const client = new TMDbClient({ apiKey: "test", discoveryPages: 1 });
   let request;
