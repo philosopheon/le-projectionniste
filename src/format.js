@@ -11,6 +11,14 @@ function rating(value, suffix = "") {
   return value ? `${value}${suffix}` : "Încă neevaluat";
 }
 
+function regionName(region) {
+  try {
+    return new Intl.DisplayNames(["ro"], { type: "region" }).of(region) ?? region;
+  } catch {
+    return region;
+  }
+}
+
 export function buildHeader({ startDate, endDate }) {
   return [
     "## 🎞️ Premierele internaționale ale săptămânii",
@@ -37,7 +45,8 @@ export function buildMovieEmbed(movie, ratings, { updatedAt = new Date() } = {})
       value: ratings.imdb ? `${ratings.imdb}/10${ratings.imdbVotes ? ` · ${ratings.imdbVotes} voturi` : ""}` : "Încă neevaluat",
       inline: true
     },
-    { name: "🍅 Rotten Tomatoes", value: rating(ratings.rottenTomatoes), inline: true }
+    { name: "🍅 Rotten Tomatoes", value: rating(ratings.rottenTomatoes), inline: true },
+    { name: "Ⓜ️ Metacritic", value: rating(ratings.metacritic), inline: true }
   ];
 
   if (movie.originalTitle && movie.originalTitle !== movie.title) {
@@ -53,6 +62,72 @@ export function buildMovieEmbed(movie, ratings, { updatedAt = new Date() } = {})
     ...(movie.posterUrl ? { thumbnail: { url: movie.posterUrl } } : {}),
     footer: {
       text: `Le Cinephiles • TMDb + OMDb • Scoruri verificate ${new Intl.DateTimeFormat("ro-RO", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Europe/Bucharest"
+      }).format(updatedAt)}`
+    },
+    timestamp: updatedAt.toISOString()
+  };
+}
+
+export function buildSeriesHeader({ startDate, endDate }, { watchRegion = "RO" } = {}) {
+  return [
+    "## 📺 Noile seriale ale săptămânii",
+    `**${formatRomanianDate(startDate)} — ${formatRomanianDate(endDate)}**`,
+    `Seriale complet noi disponibile prin abonament în **${regionName(watchRegion)}**.`,
+    "Selecție realizată de **Le Projectionniste** pentru societatea de film **Le Cinephiles**.",
+    "Date TV: **TMDb** • Disponibilitate: **JustWatch** • Scoruri: **OMDb**"
+  ].join("\n");
+}
+
+export function buildSeriesEmbed(series, ratings, { updatedAt = new Date() } = {}) {
+  const year = yearFromIso(series.firstAirDate);
+  const providerLink = series.providers?.link;
+  const links = [
+    series.trailerUrl ? `[Trailer](${series.trailerUrl})` : null,
+    series.imdbId ? `[IMDb](https://www.imdb.com/title/${series.imdbId}/)` : null,
+    `[TMDb](${series.tmdbUrl})`,
+    providerLink ? `[Unde poate fi urmărit](${providerLink})` : null
+  ].filter(Boolean).join(" • ");
+  const platforms = series.providers?.subscription?.length
+    ? series.providers.subscription.join(", ")
+    : "Disponibilitatea nu este încă listată";
+
+  const fields = [
+    { name: "🗓️ Premieră", value: formatRomanianDate(series.firstAirDate), inline: true },
+    {
+      name: `📺 Disponibil în ${regionName(series.watchRegion ?? series.providers?.region ?? "RO")}`,
+      value: truncate(platforms, 1024),
+      inline: true
+    },
+    { name: "⏱️ Durată episod", value: series.episodeRuntime ? `${series.episodeRuntime} min` : "Neanunțată", inline: true },
+    { name: "🎭 Genuri", value: series.genres?.length ? series.genres.join(", ") : "Neanunțate", inline: false },
+    {
+      name: "⭐ IMDb",
+      value: ratings.imdb ? `${ratings.imdb}/10${ratings.imdbVotes ? ` · ${ratings.imdbVotes} voturi` : ""}` : "Încă neevaluat",
+      inline: true
+    },
+    { name: "🍅 Rotten Tomatoes", value: rating(ratings.rottenTomatoes), inline: true },
+    { name: "Ⓜ️ Metacritic", value: rating(ratings.metacritic), inline: true }
+  ];
+
+  if (series.networks?.length) {
+    fields.push({ name: "📡 Rețea originală", value: truncate(series.networks.join(", "), 1024), inline: false });
+  }
+  if (series.originalTitle && series.originalTitle !== series.title) {
+    fields.push({ name: "📺 Titlu original", value: truncate(series.originalTitle, 256), inline: false });
+  }
+
+  return {
+    color: GOLD,
+    title: truncate(`📺 ${series.title}${year ? ` (${year})` : ""}`, 256),
+    url: series.imdbId ? `https://www.imdb.com/title/${series.imdbId}/` : series.tmdbUrl,
+    description: `${truncate(series.overview, 900)}\n\n${links}`,
+    fields,
+    ...(series.posterUrl ? { thumbnail: { url: series.posterUrl } } : {}),
+    footer: {
+      text: `Le Cinephiles • Platforme: JustWatch via TMDb • Scoruri: OMDb • Verificat ${new Intl.DateTimeFormat("ro-RO", {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "Europe/Bucharest"

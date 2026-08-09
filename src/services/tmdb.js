@@ -13,6 +13,27 @@ function uniqueById(items) {
   return [...new Map(items.map((item) => [item.id, item])).values()];
 }
 
+function providerNames(items = []) {
+  const providers = [...items]
+    .filter((provider) => provider?.provider_name)
+    .sort((a, b) => (a.display_priority ?? 9999) - (b.display_priority ?? 9999));
+  return [...new Map(providers.map((provider) => [provider.provider_id ?? provider.provider_name, provider.provider_name])).values()];
+}
+
+export function normalizeWatchProviders(payload = {}, watchRegion = "RO") {
+  const region = String(watchRegion || "RO").toUpperCase();
+  const availability = payload.results?.[region] ?? {};
+  return {
+    region,
+    link: availability.link ?? null,
+    subscription: providerNames(availability.flatrate),
+    free: providerNames(availability.free),
+    ads: providerNames(availability.ads),
+    rent: providerNames(availability.rent),
+    buy: providerNames(availability.buy)
+  };
+}
+
 function preliminaryScore(movie) {
   const marketCount = movie.releaseMarkets?.length ?? 0;
   const popularity = Math.max(0, movie.popularity ?? 0);
@@ -20,6 +41,15 @@ function preliminaryScore(movie) {
     + Math.log1p(popularity) * 10
     + (movie.poster_path ? 5 : 0)
     + (movie.overview ? 5 : 0);
+}
+
+function preliminarySeriesScore(series) {
+  const popularity = Math.max(0, series.popularity ?? 0);
+  const votes = Math.max(0, series.vote_count ?? 0);
+  return Math.log1p(popularity) * 12
+    + Math.log10(votes + 1) * 5
+    + (series.poster_path ? 7 : 0)
+    + (series.overview ? 7 : 0);
 }
 
 function mergeRegionalResults(responses, { startDate, endDate }) {
@@ -140,6 +170,88 @@ export class TMDbClient {
       originalLanguage: summary.original_language ?? null,
       releaseMarkets: summary.releaseMarkets ?? [],
       marketReleaseDates: summary.marketReleaseDates ?? {}
+    };
+  }
+
+  async discoverNewSeries({ startDate, endDate, watchRegion = "RO", requireStreamingProvider = true }) {
+    const requests = [];
+    for (let page = 1; page <= this.discoveryPages; page += 1) {
+      requests.push(this.request("/discover/tv", {
+        language: this.fallbackLanguage,
+        include_adult: "false",
+        include_null_first_air_dates: "false",
+        sort_by: "popularity.desc",
+        "first_air_date.gte": startDate,
+        "first_air_date.lte": endDate,
+        watch_region: watchRegion,
+        ...(requireStreamingProvider ? { with_watch_monetization_types: "flatrate" } : {}),
+        page: String(page)
+      }));
+    }
+
+    const summaries = uniqueById((await Promise.all(requests)).flatMap((response) => response.results ?? []));
+    return summaries
+      .filter((series) => series.first_air_date >= startDate && series.first_air_date <= endDate)
+      .sort((a, b) => preliminarySeriesScore(b) - preliminarySeriesScore(a));
+  }
+
+  async seriesDetails(seriesId, language) {
+    return this.request(`/tv/${seriesId}`, {
+      language,
+      append_to_response: "external_ids,videos"
+    });
+  }
+
+  async seriesWatchProviders(seriesId) {
+    return this.request(`/tv/${seriesId}/watch/providers`);
+  }
+
+  async getSeriesAvailability(seriesId, watchRegion = "RO") {
+    return normalizeWatchProviders(await this.seriesWatchProviders(seriesId), watchRegion);
+  }
+
+  async enrichSeries(summary, { watchRegion = "RO" } = {}) {
+    const [localized, providers] = await Promise.all([
+      this.seriesDetails(summary.id, this.language),
+      this.getSeriesAvailability(summary.id, watchRegion)
+    ]);
+    const localizedTrailer = chooseTrailer(localized.videos?.results);
+    const needsFallback = !localized.overview || !localizedTrailer;
+    const fallback = needsFallback && this.fallbackLanguage !== this.language
+      ? await this.seriesDetails(summary.id, this.fallbackLanguage)
+      : localized;
+
+    const trailer = localizedTrailer ?? chooseTrailer(fallback.videos?.results);
+    const posterPath = localized.poster_path ?? fallback.poster_path ?? summary.poster_path;
+    const runtimes = (localized.episode_run_time?.length
+      ? localized.episode_run_time
+      : fallback.episode_run_time ?? []).filter((runtime) => Number.isFinite(runtime) && runtime > 0);
+    const firstAirDate = summary.first_air_date ?? localized.first_air_date ?? fallback.first_air_date;
+    const networks = (localized.networks?.length ? localized.networks : fallback.networks ?? [])
+      .map((network) => network.name)
+      .filter(Boolean);
+
+    return {
+      tmdbId: summary.id,
+      imdbId: localized.external_ids?.imdb_id ?? fallback.external_ids?.imdb_id ?? null,
+      title: localized.name || fallback.name || summary.name,
+      originalTitle: localized.original_name || fallback.original_name || summary.original_name,
+      overview: localized.overview || fallback.overview || "Sinopsisul nu este încă disponibil.",
+      firstAirDate,
+      episodeRuntime: runtimes[0] ?? null,
+      numberOfSeasons: localized.number_of_seasons ?? fallback.number_of_seasons ?? null,
+      numberOfEpisodes: localized.number_of_episodes ?? fallback.number_of_episodes ?? null,
+      genres: (localized.genres?.length ? localized.genres : fallback.genres ?? []).map((genre) => genre.name),
+      posterUrl: posterPath ? `${IMAGE_BASE}${posterPath}` : null,
+      trailerUrl: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
+      tmdbUrl: `https://www.themoviedb.org/tv/${summary.id}`,
+      popularity: summary.popularity ?? 0,
+      voteAverage: summary.vote_average ?? 0,
+      voteCount: summary.vote_count ?? 0,
+      originalLanguage: summary.original_language ?? null,
+      networks,
+      providers,
+      watchRegion: providers.region
     };
   }
 }

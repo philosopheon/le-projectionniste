@@ -1,8 +1,8 @@
-# Le Projectionniste v0.2
+# Le Projectionniste v0.2.1 — Television Edition
 
 [English documentation](README.md)
 
-**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale ale următoarelor șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, iar OMDb pentru scorurile IMDb și Rotten Tomatoes.
+**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale și serialele complet noi disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
 
 ## Ce face
 
@@ -13,11 +13,14 @@
 - clasează candidații după răspândirea lansării, popularitate, trailer și scorurile deja disponibile;
 - trimite câte un card Discord pentru fiecare film;
 - afișează posterul, sinopsisul, data lansării, durata, genurile și trailerul;
-- afișează IMDb și Rotten Tomatoes atunci când există;
+- afișează IMDb, Rotten Tomatoes și Metacritic atunci când există;
+- publică separat maximum 5 seriale complet noi, aflate la primul sezon;
+- păstrează numai serialele cu o platformă de abonament confirmată în regiunea configurată;
+- afișează platformele disponibile în România și atribuie informația către JustWatch;
 - scrie „Încă neevaluat” în loc să inventeze un scor;
-- verifică zilnic, timp de 14 zile, dacă au apărut ratinguri noi;
+- verifică zilnic, timp de 14 zile, dacă au apărut ratinguri sau platforme noi;
 - editează mesajele existente când scorurile se schimbă;
-- păstrează o evidență locală pentru a nu publica același film de două ori.
+- păstrează o evidență locală pentru a nu publica același film sau serial de două ori.
 
 ## O precizare despre Rotten Tomatoes
 
@@ -77,6 +80,14 @@ Pe unele calculatoare, PowerShell blochează scriptul `npm.ps1`. Folosirea comen
 Comanda `preview` afișează filmele în terminal fără să trimită nimic pe Discord.
 Poți folosi și fișierul `preview-now.cmd` prin dublu click.
 
+Pentru a previzualiza numai serialele, folosește:
+
+```powershell
+npm.cmd run preview-tv
+```
+
+Poți folosi și fișierul `preview-tv-now.cmd` prin dublu click.
+
 ## 4. Prima publicare
 
 După ce previzualizarea arată bine, rulează:
@@ -86,6 +97,14 @@ npm.cmd run post-now
 ```
 
 Poți folosi și fișierul `post-now.cmd` prin dublu click.
+
+Pentru a publica numai serialele noi, fără a publica filme, rulează:
+
+```powershell
+npm.cmd run post-tv
+```
+
+Poți folosi și fișierul `post-tv-now.cmd` prin dublu click.
 
 ## 5. Pornirea automată
 
@@ -106,15 +125,17 @@ REFRESH_CRON=30 18 * * *
 ```
 
 - publicare: joi, 18:00;
-- actualizare scoruri: zilnic, 18:30.
+- actualizare scoruri și platforme: zilnic, 18:30.
 
 ## Comenzi
 
 | Comandă | Efect |
 |---|---|
 | `npm.cmd run preview` | Arată selecția fără publicare |
-| `npm.cmd run post-now` | Publică imediat filmele noi |
-| `npm.cmd run refresh` | Verifică și actualizează ratingurile |
+| `npm.cmd run preview-tv` | Arată numai serialele fără publicare |
+| `npm.cmd run post-now` | Publică imediat filmele și serialele noi |
+| `npm.cmd run post-tv` | Publică numai serialele noi |
+| `npm.cmd run refresh` | Verifică și actualizează ratingurile și platformele |
 | `npm.cmd start` | Pornește programarea automată |
 | `npm.cmd test` | Rulează testele locale |
 
@@ -135,10 +156,25 @@ RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 
 `RELEASE_MARKETS` folosește coduri de țară din două litere. `REQUIRE_IMDB_ID=true` păstrează doar filmele care pot avea link IMDb și ratinguri OMDb.
 
+## Cum sunt selectate serialele
+
+Versiunea 0.2.1 caută seriale a căror primă difuzare este programată în următoarele șapte zile. Sunt acceptate numai producțiile complet noi, aflate la primul sezon, care au poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă.
+
+```env
+ENABLE_TV=true
+MAX_SERIES=5
+TV_LOOKAHEAD_DAYS=7
+TV_CANDIDATE_POOL=20
+WATCH_REGION=RO
+REQUIRE_STREAMING_PROVIDER=true
+```
+
+`WATCH_REGION=RO` înseamnă România. Disponibilitatea serviciilor de streaming diferă între țări, iar botul nu presupune că un serial disponibil în Statele Unite este disponibil și în România. Dacă într-o săptămână nu există suficiente seriale cu disponibilitate verificabilă, botul publică mai puțin de cinci sau nu publică secțiunea TV.
+
 ## Fișiere importante
 
 - `.env` — secretele locale; nu se distribuie;
-- `data/state.json` — filmele deja publicate și mesajele care pot fi actualizate;
+- `data/state.json` — filmele și serialele deja publicate și mesajele care pot fi actualizate;
 - `src/index.js` — programarea automată;
 - `src/jobs.js` — publicarea și actualizarea ratingurilor.
 
@@ -173,6 +209,8 @@ Procesul `npm start` trebuie să fie activ. Verifică și `TIMEZONE=Europe/Bucha
 
 ## Surse și atribuire
 
-Metadatele și imaginile cinematografice provin din TMDb, iar ratingurile sunt solicitate prin OMDb.
+Metadatele și imaginile pentru filme și seriale provin din TMDb, ratingurile sunt solicitate prin OMDb, iar disponibilitatea regională a platformelor este furnizată de JustWatch prin TMDb.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Streaming availability data is provided by JustWatch.

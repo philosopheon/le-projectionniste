@@ -21,10 +21,10 @@ export class OMDbClient {
     this.apiKey = apiKey;
   }
 
-  async getRatings({ imdbId, title, year }) {
+  async getRatings({ imdbId, title, year, type = "movie" }) {
     const url = new URL(API_BASE);
     url.searchParams.set("apikey", this.apiKey);
-    url.searchParams.set("type", "movie");
+    url.searchParams.set("type", type);
     url.searchParams.set("r", "json");
     if (imdbId) {
       url.searchParams.set("i", imdbId);
