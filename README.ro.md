@@ -1,10 +1,10 @@
-# Le Projectionniste v0.4.0 — Flux pentru aplicația mobilă
+# Le Projectionniste v0.5.0 — Episoade săptămânale și flux mobil
 
 [English documentation](README.md)
 
-**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi, noile sezoane și documentarele disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
+**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi, noile sezoane, episoadele săptămânale și documentarele disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
 
-Versiunea 0.4.0 adaugă un API public read-only pentru aplicația mobilă. Acesta citește selecția deja publicată din istoricul persistent și livrează posterele TMDb, platformele, ratingurile și linkurile publice. Nu expune ID-urile mesajelor Discord, webhook-ul sau cheile API. Prezentarea bilingvă engleză–română introdusă în 0.3.1 rămâne disponibilă.
+Versiunea 0.5.0 adaugă o secțiune separată pentru episoadele serialelor difuzate aproximativ o dată pe săptămână și le include în API-ul public read-only al aplicației mobile. Nu expune ID-urile mesajelor Discord, webhook-ul sau cheile API.
 
 ## Ce face
 
@@ -18,6 +18,8 @@ Versiunea 0.4.0 adaugă un API public read-only pentru aplicația mobilă. Acest
 - afișează IMDb, Rotten Tomatoes și Metacritic atunci când există;
 - publică separat maximum 5 seriale complet noi, aflate la primul sezon;
 - publică separat maximum 5 premiere de sezon pentru seriale existente, începând cu sezonul 2;
+- publică separat maximum 10 episoade viitoare ale serialelor cu o cadență de aproximativ șapte zile;
+- exclude episodul 1 din această secțiune pentru a nu dubla serialele și sezoanele noi;
 - păstrează numai serialele cu o platformă de abonament confirmată în regiunea configurată;
 - afișează platformele disponibile în România și atribuie informația către JustWatch;
 - marchează scorurile din cardurile sezoanelor ca scoruri generale ale serialului, nu ale sezonului;
@@ -26,7 +28,7 @@ Versiunea 0.4.0 adaugă un API public read-only pentru aplicația mobilă. Acest
 - scrie „Încă neevaluat” în loc să inventeze un scor;
 - verifică zilnic, timp de 14 zile, dacă au apărut ratinguri sau platforme noi;
 - editează mesajele existente când scorurile se schimbă;
-- păstrează o evidență locală pentru a nu publica de două ori același film, serial, sezon sau documentar.
+- păstrează o evidență locală pentru a nu publica de două ori același film, serial, sezon, episod sau documentar;
 - poate publica în engleză, română sau în modul bilingv engleză–română;
 - oferă comenzi controlate de republicare după schimbarea limbii de prezentare.
 - oferă aplicației mobile lista reală deja publicată printr-un API versionat;
@@ -121,7 +123,7 @@ npm.cmd run post-now
 
 Poți folosi și fișierul `post-now.cmd` prin dublu click.
 
-Pentru a publica numai serialele și sezoanele noi, fără a publica filme, rulează:
+Pentru a publica numai serialele, sezoanele și episoadele noi, fără a publica filme, rulează:
 
 ```powershell
 npm.cmd run post-tv
@@ -163,10 +165,10 @@ REFRESH_CRON=30 18 * * *
 | Comandă | Efect |
 |---|---|
 | `npm.cmd run preview` | Arată selecția fără publicare |
-| `npm.cmd run preview-tv` | Arată serialele și sezoanele noi fără publicare |
+| `npm.cmd run preview-tv` | Arată serialele, sezoanele și episoadele noi fără publicare |
 | `npm.cmd run preview-docs` | Arată numai documentarele fără publicare |
-| `npm.cmd run post-now` | Publică imediat filmele, serialele, sezoanele și documentarele noi |
-| `npm.cmd run post-tv` | Publică numai serialele și sezoanele noi |
+| `npm.cmd run post-now` | Publică imediat filmele, serialele, sezoanele, episoadele și documentarele noi |
+| `npm.cmd run post-tv` | Publică numai serialele, sezoanele și episoadele noi |
 | `npm.cmd run post-docs` | Publică numai documentarele noi |
 | `npm.cmd run repost-now` | Republică forțat întreaga selecție curentă |
 | `npm.cmd run repost-tv` | Republică forțat serialele și sezoanele curente |
@@ -182,7 +184,7 @@ Comanda `backfill-feed` este destinată recuperării fluxului mobil atunci când
 
 ## Cum interpretăm „lansări internaționale”
 
-Versiunea 0.4.0 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
+Versiunea 0.5.0 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
 
 Botul caută mai mulți candidați decât publică și păstrează numai lungmetrajele care au suficiente informații verificabile. Poate publica mai puțin de 10 titluri dacă săptămâna nu conține suficiente premiere relevante.
 
@@ -199,7 +201,7 @@ RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 
 ## Cum sunt selectate serialele
 
-Versiunea 0.4.0 păstrează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
+Versiunea 0.5.0 păstrează trei selecții TV distincte: seriale complet noi, sezoane 2+ care încep în următoarele șapte zile și episoade 2+ ale serialelor cu o cadență de aproximativ șapte zile. Episodul 1 nu este inclus în ultima secțiune, pentru a nu dubla premiera serialului sau a sezonului.
 
 Ambele selecții cer poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă. Pentru un sezon nou, IMDb, Rotten Tomatoes și Metacritic sunt prezentate explicit ca scoruri ale serialului în ansamblu, deoarece OMDb nu garantează scoruri separate pentru fiecare sezon.
 
@@ -211,15 +213,20 @@ TV_CANDIDATE_POOL=20
 ENABLE_RETURNING_SEASONS=true
 MAX_RETURNING_SEASONS=5
 RETURNING_TV_CANDIDATE_POOL=40
+ENABLE_EPISODES=true
+MAX_EPISODES=10
+EPISODE_LOOKAHEAD_DAYS=7
+EPISODE_CANDIDATE_POOL=40
+REQUIRE_WEEKLY_CADENCE=true
 WATCH_REGION=RO
 REQUIRE_STREAMING_PROVIDER=true
 ```
 
-`WATCH_REGION=RO` înseamnă România. Disponibilitatea serviciilor de streaming diferă între țări, iar botul nu presupune că un serial disponibil în Statele Unite este disponibil și în România. Dacă într-o săptămână nu există suficiente seriale cu disponibilitate verificabilă, botul publică mai puține titluri sau nu publică una dintre secțiunile TV. Poți seta `ENABLE_RETURNING_SEASONS=false` dacă vrei să păstrezi numai serialele complet noi.
+`WATCH_REGION=RO` înseamnă România. Disponibilitatea serviciilor de streaming diferă între țări, iar botul nu presupune că un serial disponibil în Statele Unite este disponibil și în România. Dacă într-o săptămână nu există suficiente seriale cu disponibilitate verificabilă, botul publică mai puține titluri sau nu publică una dintre secțiunile TV. Poți seta `ENABLE_EPISODES=false` pentru a opri episoadele săptămânale sau `ENABLE_RETURNING_SEASONS=false` pentru a opri premierele de sezon.
 
 ## Cum sunt selectate documentarele
 
-Versiunea 0.4.0 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
+Versiunea 0.5.0 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
 
 Documentarele selectate nu mai apar în secțiunile generale de filme sau seriale. Pentru docuserii și sezoanele lor, scorurile IMDb, Rotten Tomatoes și Metacritic sunt marcate ca scoruri ale seriei în ansamblu.
 

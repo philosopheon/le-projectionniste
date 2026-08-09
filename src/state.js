@@ -2,10 +2,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 const EMPTY_STATE = {
-  version: 4,
+  version: 5,
   posted: {},
   postedSeries: {},
   postedSeasons: {},
+  postedEpisodes: {},
   postedDocumentaries: {}
 };
 
@@ -14,10 +15,13 @@ export async function loadState(filePath) {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return {
-      version: 4,
+      version: 5,
       posted: parsed.posted && typeof parsed.posted === "object" ? parsed.posted : {},
       postedSeries: parsed.postedSeries && typeof parsed.postedSeries === "object" ? parsed.postedSeries : {},
       postedSeasons: parsed.postedSeasons && typeof parsed.postedSeasons === "object" ? parsed.postedSeasons : {},
+      postedEpisodes: parsed.postedEpisodes && typeof parsed.postedEpisodes === "object"
+        ? parsed.postedEpisodes
+        : {},
       postedDocumentaries: parsed.postedDocumentaries && typeof parsed.postedDocumentaries === "object"
         ? parsed.postedDocumentaries
         : {}
@@ -45,6 +49,10 @@ export function seriesStateKey(tmdbId) {
 
 export function seasonStateKey(tmdbId, seasonNumber) {
   return `tmdb-tv:${tmdbId}:season:${seasonNumber}`;
+}
+
+export function episodeStateKey(tmdbId, seasonNumber, episodeNumber) {
+  return `tmdb-tv:${tmdbId}:season:${seasonNumber}:episode:${episodeNumber}`;
 }
 
 export function documentaryStateKey(type, tmdbId, seasonNumber = null) {

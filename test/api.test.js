@@ -9,7 +9,7 @@ import { saveState } from "../src/state.js";
 
 function sampleState() {
   return {
-    version: 4,
+    version: 5,
     posted: {
       "tmdb:10": {
         tmdbId: 10,
@@ -66,6 +66,40 @@ function sampleState() {
       }
     },
     postedSeasons: {},
+    postedEpisodes: {
+      "tmdb-tv:20:season:2:episode:5": {
+        tmdbId: 20,
+        imdbId: "tt0000020",
+        postedAt: "2026-08-09T14:00:00.000Z",
+        ratings: { imdb: "8.1" },
+        episode: {
+          tmdbId: 20,
+          imdbId: "tt0000020",
+          title: "The Published Series",
+          firstAirDate: "2024-01-01",
+          seasonNumber: 2,
+          episodeNumber: 5,
+          episodeName: "The Fifth Night",
+          episodeAirDate: "2026-08-12",
+          posterUrl: "https://image.tmdb.org/t/p/w500/episode.jpg",
+          tmdbUrl: "https://www.themoviedb.org/tv/20/season/2/episode/5",
+          genres: ["Mystery"],
+          providers: { region: "RO", subscription: ["Netflix"] },
+          localizations: {
+            primary: {
+              language: "en-US",
+              title: "The Published Series",
+              episodeName: "The Fifth Night"
+            },
+            secondary: {
+              language: "ro-RO",
+              title: "Serialul publicat",
+              episodeName: "A cincea noapte"
+            }
+          }
+        }
+      }
+    },
     postedDocumentaries: {}
   };
 }
@@ -74,11 +108,14 @@ test("fluxul public expune selecția și posterele fără date Discord private",
   const feed = buildPublicFeed(sampleState());
 
   assert.equal(feed.society, "Les Cinephiles");
-  assert.equal(feed.count, 2);
-  assert.equal(feed.releases[0].title, "The Published Series");
+  assert.equal(feed.count, 3);
+  assert.equal(feed.releases[0].kind, "episode");
   assert.equal(feed.categories.movies[0].posterUrl, "https://image.tmdb.org/t/p/w500/published.jpg");
   assert.equal(feed.categories.movies[0].titleSecondary, "Filmul publicat");
   assert.deepEqual(feed.categories.series[0].platforms, ["Netflix"]);
+  assert.equal(feed.categories.episodes[0].episodeNumber, 5);
+  assert.match(feed.categories.episodes[0].subtitle, /S02E05/);
+  assert.match(feed.categories.episodes[0].subtitle, /The Fifth Night/);
   assert.equal(feed.categories.movies[0].ratings.rottenTomatoes, "91%");
   assert.equal(JSON.stringify(feed).includes("discord-secret-message-id"), false);
   assert.equal("messageId" in feed.categories.movies[0], false);
@@ -110,7 +147,7 @@ test("API-ul servește health și lista persistentă cu CORS", async (t) => {
   assert.equal(releasesResponse.status, 200);
   assert.equal(releasesResponse.headers.get("access-control-allow-origin"), "*");
   const feed = await releasesResponse.json();
-  assert.equal(feed.count, 2);
+  assert.equal(feed.count, 3);
   assert.equal(feed.categories.movies[0].title, "The Published Film");
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing`);

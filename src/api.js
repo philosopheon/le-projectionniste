@@ -12,6 +12,7 @@ function isoDate(item, kind) {
   if (kind === "movie") return item.releaseDate ?? null;
   if (kind === "series") return item.firstAirDate ?? null;
   if (kind === "season") return item.seasonAirDate ?? null;
+  if (kind === "episode") return item.episodeAirDate ?? null;
   if (item.documentaryType === "movie") return item.releaseDate ?? null;
   if (item.documentaryType === "season") return item.seasonAirDate ?? null;
   return item.firstAirDate ?? null;
@@ -21,6 +22,13 @@ function subtitle(item, kind) {
   if (kind === "movie") return "Movie / Film";
   if (kind === "series") return "New series / Serial nou";
   if (kind === "season") return `Season ${item.seasonNumber} / Sezonul ${item.seasonNumber}`;
+  if (kind === "episode") {
+    const code = `S${String(item.seasonNumber).padStart(2, "0")}E${String(item.episodeNumber).padStart(2, "0")}`;
+    const primaryName = firstNonEmpty(item.localizations?.primary?.episodeName, item.episodeName);
+    const secondaryName = firstNonEmpty(item.localizations?.secondary?.episodeName);
+    const names = [primaryName, secondaryName].filter((name, index, all) => name && all.indexOf(name) === index);
+    return names.length ? `${code} — ${names.join(" / ")}` : `${code} — New episode / Episod nou`;
+  }
   if (item.documentaryType === "season") {
     return `Documentary season ${item.seasonNumber} / Sezon documentar ${item.seasonNumber}`;
   }
@@ -36,9 +44,11 @@ function publicRelease(entry, item, kind) {
   const platforms = item.providers?.subscription ?? [];
 
   return {
-    id: kind === "season" || item.documentaryType === "season"
-      ? `${kind}:tmdb:${item.tmdbId}:season:${item.seasonNumber}`
-      : `${kind}:tmdb:${item.tmdbId}`,
+    id: kind === "episode"
+      ? `episode:tmdb:${item.tmdbId}:season:${item.seasonNumber}:episode:${item.episodeNumber}`
+      : kind === "season" || item.documentaryType === "season"
+        ? `${kind}:tmdb:${item.tmdbId}:season:${item.seasonNumber}`
+        : `${kind}:tmdb:${item.tmdbId}`,
     kind,
     documentaryType: kind === "documentary" ? item.documentaryType ?? null : null,
     tmdbId: item.tmdbId,
@@ -51,6 +61,7 @@ function publicRelease(entry, item, kind) {
     overviewSecondary: firstNonEmpty(secondary?.overview),
     releaseDate: isoDate(item, kind),
     seasonNumber: item.seasonNumber ?? null,
+    episodeNumber: item.episodeNumber ?? null,
     posterUrl: item.posterUrl ?? null,
     trailerUrl: item.trailerUrl ?? null,
     tmdbUrl: item.tmdbUrl ?? null,
@@ -81,6 +92,7 @@ export function buildPublicFeed(state, { maxItems = 100 } = {}) {
     movies: normalizeEntries(state.posted, "movie", "movie", maxItems),
     series: normalizeEntries(state.postedSeries, "series", "series", maxItems),
     seasons: normalizeEntries(state.postedSeasons, "season", "season", maxItems),
+    episodes: normalizeEntries(state.postedEpisodes, "episode", "episode", maxItems),
     documentaries: normalizeEntries(
       state.postedDocumentaries,
       "documentary",

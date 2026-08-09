@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   findReturningSeasonPremieres,
+  findWeeklyEpisode,
   normalizeWatchProviders,
   TMDbClient
 } from "../src/services/tmdb.js";
@@ -226,6 +227,38 @@ test("findReturningSeasonPremieres exclude sezonul 1 și sezoanele din afara fer
   assert.deepEqual(seasons.map((season) => season.season_number), [3]);
 });
 
+test("findWeeklyEpisode păstrează episoadele 2+ cu o cadență de aproximativ șapte zile", () => {
+  const weekly = findWeeklyEpisode({
+    last_episode_to_air: { episode_number: 4, air_date: "2026-08-05" },
+    next_episode_to_air: {
+      episode_number: 5,
+      season_number: 2,
+      air_date: "2026-08-12"
+    }
+  }, {
+    startDate: "2026-08-09",
+    endDate: "2026-08-15",
+    requireWeeklyCadence: true
+  });
+  assert.equal(weekly.episode_number, 5);
+
+  assert.equal(findWeeklyEpisode({
+    last_episode_to_air: { episode_number: 8, air_date: "2026-07-12" },
+    next_episode_to_air: { episode_number: 1, season_number: 3, air_date: "2026-08-12" }
+  }, {
+    startDate: "2026-08-09",
+    endDate: "2026-08-15"
+  }), null);
+
+  assert.equal(findWeeklyEpisode({
+    last_episode_to_air: { episode_number: 4, air_date: "2026-07-29" },
+    next_episode_to_air: { episode_number: 5, season_number: 2, air_date: "2026-08-12" }
+  }, {
+    startDate: "2026-08-09",
+    endDate: "2026-08-15"
+  }), null);
+});
+
 test("normalizeWatchProviders sortează și elimină platformele duplicate", () => {
   const providers = normalizeWatchProviders({
     results: {
@@ -350,4 +383,82 @@ test("enrichReturningSeasons combină sezonul localizat cu fallback și platform
   assert.equal(results[0].trailerUrl, "https://www.youtube.com/watch?v=returning");
   assert.deepEqual(results[0].providers.subscription, ["Max"]);
   assert.equal(results[0].tmdbUrl, "https://www.themoviedb.org/tv/30/season/3");
+});
+
+test("enrichWeeklyEpisode păstrează episodul localizat, platformele și scorul serialului", async () => {
+  const client = new TMDbClient({
+    apiKey: "test",
+    language: "en-US",
+    fallbackLanguage: "ro-RO",
+    includeSecondaryLanguage: true
+  });
+  client.seriesDetails = async (_id, language) => language === "en-US"
+    ? {
+        name: "Weekly Stories",
+        original_name: "Weekly Stories",
+        overview: "Series overview.",
+        first_air_date: "2024-01-01",
+        episode_run_time: [48],
+        genres: [{ id: 18, name: "Drama" }],
+        networks: [{ name: "Test Network" }],
+        external_ids: { imdb_id: "tt3030303" },
+        videos: { results: [{ site: "YouTube", type: "Trailer", official: true, key: "weekly" }] },
+        poster_path: "/weekly.jpg",
+        last_episode_to_air: { episode_number: 4, season_number: 2, air_date: "2026-08-05" },
+        next_episode_to_air: {
+          episode_number: 5,
+          season_number: 2,
+          air_date: "2026-08-12",
+          name: "The Fifth Night",
+          overview: "The weekly story continues.",
+          runtime: 51
+        }
+      }
+    : {
+        name: "Povești săptămânale",
+        original_name: "Weekly Stories",
+        overview: "Sinopsisul serialului.",
+        first_air_date: "2024-01-01",
+        genres: [{ id: 18, name: "Dramă" }],
+        external_ids: { imdb_id: "tt3030303" },
+        videos: { results: [] },
+        last_episode_to_air: { episode_number: 4, season_number: 2, air_date: "2026-08-05" },
+        next_episode_to_air: {
+          episode_number: 5,
+          season_number: 2,
+          air_date: "2026-08-12",
+          name: "A cincea noapte",
+          overview: "Povestea săptămânală continuă.",
+          runtime: 51
+        }
+      };
+  client.getSeriesAvailability = async () => ({
+    region: "RO",
+    link: "https://www.themoviedb.org/tv/30/watch",
+    subscription: ["HBO Max"],
+    free: [],
+    ads: [],
+    rent: [],
+    buy: []
+  });
+
+  const result = await client.enrichWeeklyEpisode({
+    id: 30,
+    name: "Weekly Stories",
+    popularity: 50
+  }, {
+    startDate: "2026-08-09",
+    endDate: "2026-08-15",
+    watchRegion: "RO",
+    requireWeeklyCadence: true
+  });
+
+  assert.equal(result.seasonNumber, 2);
+  assert.equal(result.episodeNumber, 5);
+  assert.equal(result.episodeAirDate, "2026-08-12");
+  assert.equal(result.episodeName, "The Fifth Night");
+  assert.equal(result.localizations.secondary.episodeName, "A cincea noapte");
+  assert.equal(result.episodeRuntime, 51);
+  assert.deepEqual(result.providers.subscription, ["HBO Max"]);
+  assert.match(result.tmdbUrl, /season\/2\/episode\/5/);
 });

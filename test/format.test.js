@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   buildDocumentaryEmbed,
   buildDocumentariesHeader,
+  buildEpisodeEmbed,
+  buildEpisodesHeader,
   buildMovieEmbed,
   buildReturningSeasonEmbed,
   buildReturningSeasonsHeader,
@@ -121,6 +123,71 @@ test("embed-ul sezonului nou separă premiera și etichetează scorurile serialu
   assert.match(embed.footer.text, /Scoruri generale ale serialului/);
   assert.match(header, /Sezoanele noi/);
   assert.match(header, /serialului în ansamblu/);
+});
+
+test("cardul episodului săptămânal include codul, platforma și scorurile serialului", () => {
+  const episode = {
+    tmdbId: 30,
+    imdbId: "tt3030303",
+    title: "Weekly Stories",
+    originalTitle: "Weekly Stories",
+    overview: "The weekly story continues.",
+    firstAirDate: "2024-01-01",
+    seasonNumber: 2,
+    episodeNumber: 5,
+    episodeName: "The Fifth Night",
+    episodeAirDate: "2026-08-12",
+    episodeRuntime: 51,
+    genres: ["Drama"],
+    posterUrl: "https://example.com/weekly.jpg",
+    trailerUrl: "https://youtube.com/watch?v=weekly",
+    tmdbUrl: "https://www.themoviedb.org/tv/30/season/2/episode/5",
+    networks: ["Test Network"],
+    watchRegion: "RO",
+    providers: {
+      region: "RO",
+      link: "https://www.themoviedb.org/tv/30/watch",
+      subscription: ["HBO Max"]
+    },
+    localizations: {
+      primary: {
+        language: "en-US",
+        title: "Weekly Stories",
+        overview: "The weekly story continues.",
+        genres: ["Drama"],
+        episodeName: "The Fifth Night"
+      },
+      secondary: {
+        language: "ro-RO",
+        title: "Povești săptămânale",
+        overview: "Povestea săptămânală continuă.",
+        genres: ["Dramă"],
+        episodeName: "A cincea noapte"
+      }
+    }
+  };
+  const embed = buildEpisodeEmbed(episode, {
+    imdb: "8.6",
+    imdbVotes: "40,000",
+    rottenTomatoes: "95%",
+    metacritic: "82/100"
+  }, {
+    outputLanguage: "bilingual",
+    updatedAt: new Date("2026-08-08T10:00:00Z")
+  });
+  const header = buildEpisodesHeader(
+    { startDate: "2026-08-09", endDate: "2026-08-15" },
+    { watchRegion: "RO", outputLanguage: "bilingual" }
+  );
+
+  assert.match(embed.title, /S02E05/);
+  assert.match(embed.fields.find((field) => field.name.includes("Episode")).value, /The Fifth Night/);
+  assert.equal(embed.fields.find((field) => field.name.includes("Available")).value, "HBO Max");
+  assert.equal(embed.fields.find((field) => field.name.includes("IMDb")).value, "8.6/10 · 40,000 votes / voturi");
+  assert.match(embed.footer.text, /JustWatch/);
+  assert.match(header, /New weekly episodes/);
+  assert.match(header, /Episoadele noi ale săptămânii/);
+  assert.match(header, /Episode 1/);
 });
 
 test("secțiunea documentarelor include tipul, platforma și atribuirea JustWatch", () => {
