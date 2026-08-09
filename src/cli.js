@@ -1,5 +1,6 @@
 import { config, validateConfig } from "./config.js";
 import {
+  backfillFeed,
   preview,
   previewDocumentaries,
   previewSeries,
@@ -45,8 +46,11 @@ try {
   } else if (command === "refresh") {
     validateConfig();
     await refreshRatings(config);
+  } else if (command === "backfill-feed") {
+    validateConfig({ requireDiscord: false });
+    await backfillFeed(config);
   } else {
-    throw new Error(`Comandă necunoscută: ${command}. Folosește preview, preview-tv, preview-docs, publish, publish-tv, publish-docs, republish, republish-tv, republish-docs sau refresh.`);
+    throw new Error(`Comandă necunoscută: ${command}. Folosește preview, preview-tv, preview-docs, publish, publish-tv, publish-docs, republish, republish-tv, republish-docs, refresh sau backfill-feed.`);
   }
 } catch (error) {
   console.error(`Eroare: ${error.message}`);

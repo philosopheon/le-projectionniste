@@ -156,6 +156,29 @@ export function documentaryEditorialScore(item, ratings = {}) {
     + Math.log10(votes + 1) * 3;
 }
 
+export function addMoviesToFeedState(state, selections, { now = new Date() } = {}) {
+  const timestamp = now.toISOString();
+  let addedMovies = 0;
+
+  for (const { movie, ratings } of selections) {
+    const key = stateKey(movie.tmdbId);
+    if (state.posted[key]) continue;
+    state.posted[key] = {
+      tmdbId: movie.tmdbId,
+      imdbId: movie.imdbId,
+      messageId: null,
+      postedAt: timestamp,
+      lastCheckedAt: timestamp,
+      ratings,
+      movie,
+      feedOnly: true
+    };
+    addedMovies += 1;
+  }
+
+  return addedMovies;
+}
+
 async function collectMovies(config, { excludeTmdbIds = new Set(), limit = config.maxMovies } = {}) {
   const { tmdb, omdb } = clients(config);
   const window = releaseWindow({ timeZone: config.timezone, days: config.lookaheadDays });
@@ -684,6 +707,22 @@ export async function publishWeekly(config, { force = false } = {}) {
     publishedSeasons,
     publishedDocumentaries
   };
+}
+
+export async function backfillFeed(config) {
+  const state = await loadState(config.stateFile);
+  const alreadyStored = new Set(Object.values(state.posted).map((entry) => entry.tmdbId));
+  const movieResult = await collectMovies(config, { excludeTmdbIds: alreadyStored });
+  const addedMovies = addMoviesToFeedState(state, movieResult.movies);
+
+  if (addedMovies) await saveState(config.stateFile, state);
+  console.log(
+    addedMovies
+      ? `Au fost adăugate ${addedMovies} filme în fluxul aplicației, fără publicare pe Discord.`
+      : "Nu există filme noi de adăugat în fluxul aplicației."
+  );
+
+  return { added: addedMovies, addedMovies };
 }
 
 export async function publishWeeklySeries(config, { force = false } = {}) {

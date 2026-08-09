@@ -172,11 +172,14 @@ Country values in `RELEASE_MARKETS` use two-letter country codes. `OUTPUT_LANGUA
 | `npm run repost-tv` | Force-publishes the current TV selections again |
 | `npm run repost-docs` | Force-publishes the current documentary selection again |
 | `npm run refresh` | Rechecks and updates ratings and streaming platforms |
+| `npm run backfill-feed` | Adds the current movie selection to the mobile feed without posting to Discord |
 | `npm start` | Starts the automatic scheduler |
 | `npm test` | Runs the automated test suite |
 | `npm run check` | Checks the Node.js entry points for syntax errors |
 
 Repost commands intentionally bypass duplicate prevention and do not delete older Discord messages. Remove the obsolete messages manually after confirming that the replacement posts are correct. The persistent state is updated to point to the newly published cards.
+
+`backfill-feed` is intended for recovering a mobile feed after publication history was lost or predates the public API. It stores the current movie selection in `STATE_FILE` without sending or editing Discord messages. Running it again is safe: films already present in the feed are skipped.
 
 ## Deployment
 

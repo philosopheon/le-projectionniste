@@ -172,10 +172,13 @@ REFRESH_CRON=30 18 * * *
 | `npm.cmd run repost-tv` | Republică forțat serialele și sezoanele curente |
 | `npm.cmd run repost-docs` | Republică forțat documentarele curente |
 | `npm.cmd run refresh` | Verifică și actualizează ratingurile și platformele |
+| `npm.cmd run backfill-feed` | Adaugă selecția actuală de filme în aplicație fără publicare pe Discord |
 | `npm.cmd start` | Pornește programarea automată |
 | `npm.cmd test` | Rulează testele locale |
 
 Comenzile `repost-*` ignoră intenționat protecția împotriva duplicatelor și nu șterg mesajele Discord mai vechi. Șterge manual publicațiile înlocuite numai după ce verifici noile carduri. Istoricul persistent va indica apoi noile mesaje.
+
+Comanda `backfill-feed` este destinată recuperării fluxului mobil atunci când istoricul publicărilor s-a pierdut sau este mai vechi decât API-ul public. Salvează selecția actuală de filme în `STATE_FILE` fără să trimită ori să editeze mesaje Discord. Poate fi rulată din nou în siguranță: filmele deja existente sunt omise.
 
 ## Cum interpretăm „lansări internaționale”
 
