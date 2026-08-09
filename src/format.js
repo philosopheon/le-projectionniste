@@ -148,8 +148,8 @@ export function buildHeader({ startDate, endDate }, options = {}) {
     `## 🎞️ ${copy("Weekly international premieres", "Premierele internaționale ale săptămânii", outputLanguage)}`,
     `**${formatDate(startDate, outputLanguage)} — ${formatDate(endDate, outputLanguage)}**`,
     copy(
-      "Curated by **Le Projectionniste** for **Le Cinephiles** film society.",
-      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Le Cinephiles**.",
+      "Curated by **Le Projectionniste** for **Les Cinephiles** film society.",
+      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Les Cinephiles**.",
       outputLanguage
     ),
     copy("Film data", "Date cinematografice", outputLanguage) + ": **TMDb** • " + copy("Ratings", "Scoruri", outputLanguage) + ": **OMDb**"
@@ -185,7 +185,7 @@ export function buildMovieEmbed(movie, ratings, options = {}) {
     fields,
     ...(movie.posterUrl ? { thumbnail: { url: movie.posterUrl } } : {}),
     footer: {
-      text: `Le Cinephiles • TMDb + OMDb • ${copy("Ratings checked", "Scoruri verificate", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
+      text: `Les Cinephiles • TMDb + OMDb • ${copy("Ratings checked", "Scoruri verificate", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
     },
     timestamp: updatedAt.toISOString()
   };
@@ -203,8 +203,8 @@ export function buildSeriesHeader({ startDate, endDate }, { watchRegion = "RO", 
       outputLanguage
     ),
     copy(
-      "Curated by **Le Projectionniste** for **Le Cinephiles** film society.",
-      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Le Cinephiles**.",
+      "Curated by **Le Projectionniste** for **Les Cinephiles** film society.",
+      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Les Cinephiles**.",
       outputLanguage
     ),
     `${copy("TV data", "Date TV", outputLanguage)}: **TMDb** • ${copy("Availability", "Disponibilitate", outputLanguage)}: **JustWatch** • ${copy("Ratings", "Scoruri", outputLanguage)}: **OMDb**`
@@ -248,7 +248,7 @@ export function buildSeriesEmbed(series, ratings, options = {}) {
     fields,
     ...(series.posterUrl ? { thumbnail: { url: series.posterUrl } } : {}),
     footer: {
-      text: `Le Cinephiles • JustWatch via TMDb • OMDb • ${copy("Checked", "Verificat", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
+      text: `Les Cinephiles • JustWatch via TMDb • OMDb • ${copy("Checked", "Verificat", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
     },
     timestamp: updatedAt.toISOString()
   };
@@ -266,8 +266,8 @@ export function buildReturningSeasonsHeader({ startDate, endDate }, { watchRegio
       outputLanguage
     ),
     copy(
-      "Curated by **Le Projectionniste** for **Le Cinephiles** film society.",
-      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Le Cinephiles**.",
+      "Curated by **Le Projectionniste** for **Les Cinephiles** film society.",
+      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Les Cinephiles**.",
       outputLanguage
     ),
     `${copy("TV data", "Date TV", outputLanguage)}: **TMDb** • ${copy("Availability", "Disponibilitate", outputLanguage)}: **JustWatch** • ${copy("OMDb ratings refer to the series as a whole", "Scorurile OMDb sunt ale serialului în ansamblu", outputLanguage)}.`
@@ -318,7 +318,80 @@ export function buildReturningSeasonEmbed(season, ratings, options = {}) {
     fields,
     ...(season.posterUrl ? { thumbnail: { url: season.posterUrl } } : {}),
     footer: {
-      text: `Le Cinephiles • JustWatch via TMDb • ${copy("Overall series ratings", "Scoruri generale ale serialului", outputLanguage)}: OMDb • ${copy("Checked", "Verificat", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
+      text: `Les Cinephiles • JustWatch via TMDb • ${copy("Overall series ratings", "Scoruri generale ale serialului", outputLanguage)}: OMDb • ${copy("Checked", "Verificat", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
+    },
+    timestamp: updatedAt.toISOString()
+  };
+}
+
+export function buildEpisodesHeader({ startDate, endDate }, { watchRegion = "RO", ...options } = {}) {
+  const outputLanguage = mode(options);
+  const region = localizedRegion(watchRegion, outputLanguage);
+  return [
+    `## ⏭️ ${copy("New weekly episodes", "Episoadele noi ale săptămânii", outputLanguage)}`,
+    `**${formatDate(startDate, outputLanguage)} — ${formatDate(endDate, outputLanguage)}**`,
+    copy(
+      `New episodes of weekly series available by subscription in **${region}**.`,
+      `Episoade noi din seriale cu difuzare săptămânală, disponibile prin abonament în **${region}**.`,
+      outputLanguage
+    ),
+    copy(
+      "Episode 1 is covered by the new-series and new-season selections.",
+      "Episodul 1 este acoperit de selecțiile de seriale și sezoane noi.",
+      outputLanguage
+    ),
+    copy(
+      "Curated by **Le Projectionniste** for **Les Cinephiles** film society.",
+      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Les Cinephiles**.",
+      outputLanguage
+    ),
+    `${copy("TV data", "Date TV", outputLanguage)}: **TMDb** • ${copy("Availability", "Disponibilitate", outputLanguage)}: **JustWatch** • ${copy("OMDb ratings refer to the series as a whole", "Scorurile OMDb sunt ale serialului în ansamblu", outputLanguage)}.`
+  ].join("\n");
+}
+
+export function buildEpisodeEmbed(episode, ratings, options = {}) {
+  const outputLanguage = mode(options);
+  const updatedAt = options.updatedAt ?? new Date();
+  const title = localizedTitle(episode, outputLanguage);
+  const primaryEpisodeName = localization(episode, "en")?.episodeName;
+  const secondaryEpisodeName = localization(episode, "ro")?.episodeName;
+  const episodeName = outputLanguage === "ro"
+    ? secondaryEpisodeName || episode.episodeName
+    : primaryEpisodeName || episode.episodeName;
+  const providerLink = episode.providers?.link;
+  const links = [
+    episode.trailerUrl ? `[Trailer](${episode.trailerUrl})` : null,
+    episode.imdbId ? `[${copy("IMDb – series", "IMDb – serial", outputLanguage)}](https://www.imdb.com/title/${episode.imdbId}/)` : null,
+    `[${copy("TMDb – episode", "TMDb – episod", outputLanguage)}](${episode.tmdbUrl})`,
+    providerLink ? `[${copy("Where to watch", "Unde poate fi urmărit", outputLanguage)}](${providerLink})` : null
+  ].filter(Boolean).join(" • ");
+  const platforms = episode.providers?.subscription?.length
+    ? episode.providers.subscription.join(", ")
+    : availabilityMissing(outputLanguage);
+  const region = localizedRegion(episode.watchRegion ?? episode.providers?.region ?? "RO", outputLanguage);
+  const episodeCode = `S${String(episode.seasonNumber).padStart(2, "0")}E${String(episode.episodeNumber).padStart(2, "0")}`;
+  const fields = [
+    { name: `⏭️ ${copy("Episode", "Episod", outputLanguage)}`, value: `${episodeCode}${episodeName ? ` — ${truncate(episodeName, 220)}` : ""}`, inline: false },
+    { name: `🗓️ ${copy("Air date", "Data difuzării", outputLanguage)}`, value: formatDate(episode.episodeAirDate, outputLanguage), inline: true },
+    { name: `⏱️ ${copy("Runtime", "Durată", outputLanguage)}`, value: episode.episodeRuntime ? `${episode.episodeRuntime} min` : unavailable(outputLanguage), inline: true },
+    { name: `📺 ${copy(`Available in ${region}`, `Disponibil în ${region}`, outputLanguage)}`, value: truncate(platforms, 1024), inline: false },
+    { name: `🎭 ${copy("Genres", "Genuri", outputLanguage)}`, value: localizedGenres(episode, outputLanguage, { en: "Not announced", ro: "Neanunțate" }), inline: false },
+    { name: `⭐ IMDb ${copy("(series)", "(serial)", outputLanguage)}`, value: ratingWithVotes(ratings, outputLanguage), inline: true },
+    { name: `🍅 Rotten Tomatoes ${copy("(series)", "(serial)", outputLanguage)}`, value: rating(ratings.rottenTomatoes, outputLanguage), inline: true },
+    { name: `Ⓜ️ Metacritic ${copy("(series)", "(serial)", outputLanguage)}`, value: rating(ratings.metacritic, outputLanguage), inline: true }
+  ];
+  if (episode.networks?.length) fields.push({ name: `📡 ${copy("Original network", "Rețea originală", outputLanguage)}`, value: truncate(episode.networks.join(", "), 1024), inline: false });
+  addTitleFields(fields, episode, outputLanguage, "📺");
+
+  return {
+    color: GOLD,
+    title: truncate(`⏭️ ${title} — ${episodeCode}`, 256),
+    url: episode.tmdbUrl,
+    description: localizedDescription(episode, links, outputLanguage),
+    fields,
+    ...(episode.posterUrl ? { thumbnail: { url: episode.posterUrl } } : {}),
+    footer: {
+      text: `Les Cinephiles • JustWatch via TMDb • ${copy("Overall series ratings", "Scoruri generale ale serialului", outputLanguage)}: OMDb • ${copy("Checked", "Verificat", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
     },
     timestamp: updatedAt.toISOString()
   };
@@ -356,8 +429,8 @@ export function buildDocumentariesHeader({ startDate, endDate }, { watchRegion =
       outputLanguage
     ),
     copy(
-      "Curated by **Le Projectionniste** for **Le Cinephiles** film society.",
-      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Le Cinephiles**.",
+      "Curated by **Le Projectionniste** for **Les Cinephiles** film society.",
+      "Selecție realizată de **Le Projectionniste** pentru societatea de film **Les Cinephiles**.",
       outputLanguage
     ),
     `${copy("Data", "Date", outputLanguage)}: **TMDb** • ${copy("Availability", "Disponibilitate", outputLanguage)}: **JustWatch** • ${copy("Ratings", "Scoruri", outputLanguage)}: **OMDb**`
@@ -424,7 +497,7 @@ export function buildDocumentaryEmbed(item, ratings, options = {}) {
     fields,
     ...(item.posterUrl ? { thumbnail: { url: item.posterUrl } } : {}),
     footer: {
-      text: `Le Cinephiles • JustWatch via TMDb • OMDb${isMovie ? "" : ` ${copy("(series as a whole)", "(seria în ansamblu)", outputLanguage)}`} • ${copy("Checked", "Verificat", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
+      text: `Les Cinephiles • JustWatch via TMDb • OMDb${isMovie ? "" : ` ${copy("(series as a whole)", "(seria în ansamblu)", outputLanguage)}`} • ${copy("Checked", "Verificat", outputLanguage)} ${updatedAtText(updatedAt, outputLanguage)}`
     },
     timestamp: updatedAt.toISOString()
   };

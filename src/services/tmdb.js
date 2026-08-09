@@ -78,6 +78,34 @@ export function findReturningSeasonPremieres(seasons = [], { startDate, endDate 
     .sort((a, b) => String(a.air_date).localeCompare(String(b.air_date)) || a.season_number - b.season_number);
 }
 
+function daysBetween(startDate, endDate) {
+  const start = Date.parse(`${startDate}T00:00:00Z`);
+  const end = Date.parse(`${endDate}T00:00:00Z`);
+  return Number.isFinite(start) && Number.isFinite(end)
+    ? Math.round((end - start) / 86_400_000)
+    : null;
+}
+
+export function findWeeklyEpisode(series = {}, {
+  startDate,
+  endDate,
+  requireWeeklyCadence = true
+}) {
+  const episode = series.next_episode_to_air;
+  if (!episode?.air_date || episode.air_date < startDate || episode.air_date > endDate) return null;
+  if (!Number.isInteger(episode.season_number) || episode.season_number < 1) return null;
+  if (!Number.isInteger(episode.episode_number) || episode.episode_number <= 1) return null;
+
+  if (requireWeeklyCadence) {
+    const previous = series.last_episode_to_air;
+    if (!previous?.air_date) return null;
+    const cadence = daysBetween(previous.air_date, episode.air_date);
+    if (cadence === null || cadence < 5 || cadence > 9) return null;
+  }
+
+  return episode;
+}
+
 function mergeRegionalResults(responses, { startDate, endDate }) {
   const merged = new Map();
 
@@ -468,5 +496,93 @@ export class TMDbClient {
         }
       };
     });
+  }
+
+  async enrichWeeklyEpisode(summary, {
+    startDate,
+    endDate,
+    watchRegion = "RO",
+    requireWeeklyCadence = true
+  }) {
+    const [localized, providers] = await Promise.all([
+      this.seriesDetails(summary.id, this.language),
+      this.getSeriesAvailability(summary.id, watchRegion)
+    ]);
+    const localizedEpisode = findWeeklyEpisode(localized, {
+      startDate,
+      endDate,
+      requireWeeklyCadence
+    });
+    if (!localizedEpisode) return null;
+
+    const fetchedFallback = this.fallbackLanguage !== this.language
+      && (this.includeSecondaryLanguage || !localizedEpisode.overview || !localizedEpisode.name);
+    const fallback = fetchedFallback
+      ? await this.seriesDetails(summary.id, this.fallbackLanguage)
+      : localized;
+    const fallbackEpisode = findWeeklyEpisode(fallback, {
+      startDate,
+      endDate,
+      requireWeeklyCadence
+    }) ?? {};
+    const trailer = chooseTrailer(localized.videos?.results)
+      ?? chooseTrailer(fallback.videos?.results);
+    const posterPath = localized.poster_path ?? fallback.poster_path ?? summary.poster_path;
+    const genres = (localized.genres?.length ? localized.genres : fallback.genres ?? []);
+    const networks = (localized.networks?.length ? localized.networks : fallback.networks ?? [])
+      .map((network) => network.name)
+      .filter(Boolean);
+    const runtimes = (localized.episode_run_time?.length
+      ? localized.episode_run_time
+      : fallback.episode_run_time ?? []).filter((runtime) => Number.isFinite(runtime) && runtime > 0);
+    const episodeRuntime = localizedEpisode.runtime
+      ?? fallbackEpisode.runtime
+      ?? runtimes[0]
+      ?? null;
+
+    return {
+      tmdbId: summary.id,
+      imdbId: localized.external_ids?.imdb_id ?? fallback.external_ids?.imdb_id ?? null,
+      title: localized.name || fallback.name || summary.name,
+      originalTitle: localized.original_name || fallback.original_name || summary.original_name,
+      overview: localizedEpisode.overview
+        || fallbackEpisode.overview
+        || localized.overview
+        || fallback.overview
+        || "Sinopsisul nu este încă disponibil.",
+      firstAirDate: localized.first_air_date ?? fallback.first_air_date ?? summary.first_air_date,
+      seasonNumber: localizedEpisode.season_number,
+      episodeNumber: localizedEpisode.episode_number,
+      episodeName: localizedEpisode.name || fallbackEpisode.name || `Episode ${localizedEpisode.episode_number}`,
+      episodeAirDate: localizedEpisode.air_date,
+      episodeRuntime,
+      genres: genres.map((genre) => genre.name).filter(Boolean),
+      genreIds: genres.map((genre) => genre.id).filter(Number.isInteger),
+      posterUrl: posterPath ? `${IMAGE_BASE}${posterPath}` : null,
+      trailerUrl: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
+      tmdbUrl: `https://www.themoviedb.org/tv/${summary.id}/season/${localizedEpisode.season_number}/episode/${localizedEpisode.episode_number}`,
+      seriesTmdbUrl: `https://www.themoviedb.org/tv/${summary.id}`,
+      popularity: summary.popularity ?? 0,
+      voteAverage: summary.vote_average ?? 0,
+      voteCount: summary.vote_count ?? 0,
+      originalLanguage: summary.original_language ?? null,
+      networks,
+      providers,
+      watchRegion: providers.region,
+      localizations: {
+        primary: {
+          ...seriesLocalization(localized, this.language),
+          overview: localizedEpisode.overview || localized.overview || "",
+          episodeName: localizedEpisode.name || ""
+        },
+        secondary: fetchedFallback
+          ? {
+              ...seriesLocalization(fallback, this.fallbackLanguage),
+              overview: fallbackEpisode.overview || fallback.overview || "",
+              episodeName: fallbackEpisode.name || ""
+            }
+          : null
+      }
+    };
   }
 }

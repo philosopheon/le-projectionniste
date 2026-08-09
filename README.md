@@ -5,7 +5,7 @@
 <h1 align="center">Le Projectionniste</h1>
 
 <p align="center">
-  An editorial Discord automation bot for curated films, series, returning seasons, and streaming documentaries.
+  An editorial Discord automation bot for curated films, series, returning seasons, weekly episodes, and streaming documentaries.
 </p>
 
 <p align="center">
@@ -22,9 +22,9 @@
 
 Le Projectionniste is a private, non-commercial Discord film-and-television curation bot created for **Les Cinephiles**, an independent film society.
 
-Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series, new seasons of existing series, and documentary premieres available by subscription in a configured country. It publishes separate curated film, television, and documentary selections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
+Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series, new seasons, weekly episodes of returning series, and documentary premieres available by subscription in a configured country. It publishes separate curated sections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
 
-Version 0.4.0 adds a read-only HTTP feed for the companion mobile application. It exposes only the already-published editorial selection, including TMDb poster URLs, public source links, platforms, and ratings. Discord message IDs, the webhook, and API keys are never returned. The bilingual Discord presentation introduced in 0.3.1 remains available.
+Version 0.5.0 adds a dedicated weekly-episode selection for ongoing series and exposes those cards through the read-only mobile feed introduced in 0.4.0. Discord message IDs, the webhook, and API keys are never returned.
 
 Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
@@ -43,12 +43,15 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 - selects up to 5 returning series whose season 2 or later premieres during the configured window;
 - displays regional streaming platforms using JustWatch data supplied through TMDb;
 - publishes new series and returning seasons in separate Discord sections;
+- selects up to 10 upcoming episodes from series following an approximately weekly cadence;
+- excludes episode 1 so new-series and new-season premieres are not duplicated;
+- publishes weekly episodes in their own Discord and mobile-feed category;
 - clearly labels IMDb, Rotten Tomatoes, and Metacritic values on returning-season cards as overall series ratings;
 - selects up to 5 documentary films, new docuseries, and returning docuseries seasons available by subscription;
 - keeps documentaries in a dedicated Discord section and removes them from the general film and television selections;
 - marks unavailable scores as unrated instead of inventing values;
-- rechecks recently published films, series, seasons, and documentaries for rating and platform updates;
-- stores message state locally to prevent duplicate posts.
+- rechecks recently published films, series, seasons, episodes, and documentaries for rating and platform updates;
+- stores message state locally to prevent duplicate posts;
 - supports English, Romanian, or bilingual English–Romanian Discord output;
 - provides explicit force-repost commands for replacing a current selection after changing presentation language.
 - serves the already-published selection to the mobile application through a versioned read-only API;
@@ -56,11 +59,11 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 
 ## How selection works
 
-Version 0.4.0 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
+Version 0.5.0 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
 
 A film opening in several monitored markets during the same week receives a stronger editorial signal. The algorithm does not automatically favor English-language films. It may publish fewer than 10 titles when a week does not contain enough well-documented releases.
 
-The television selection is regional. By default, version 0.4.0 publishes up to five completely new series whose first season premieres during the next seven days, plus up to five existing series whose season 2 or later starts in the same window. Only subscription services listed for Romania are accepted. A show with ordinary episodes airing during the week is not treated as a new-season premiere unless the season's own air date falls inside the window.
+The television selection is regional. By default, version 0.5.0 publishes up to five completely new series, up to five returning seasons, and up to ten episodes from ongoing series with an approximately weekly cadence. Only subscription services listed for Romania are accepted. Episode 1 is excluded from the weekly-episode section because it is already represented by the new-series or new-season selection.
 
 The documentary section combines up to five new documentary films, new docuseries, and season 2+ documentary premieres. A candidate must use TMDb's Documentary genre, have the essential editorial metadata, and be listed on a subscription platform in the configured region. Ratings for a docuseries or one of its seasons are explicitly labelled as overall series ratings. The bot may publish fewer titles when availability or essential metadata cannot be verified.
 
@@ -142,6 +145,11 @@ TV_CANDIDATE_POOL=20
 ENABLE_RETURNING_SEASONS=true
 MAX_RETURNING_SEASONS=5
 RETURNING_TV_CANDIDATE_POOL=40
+ENABLE_EPISODES=true
+MAX_EPISODES=10
+EPISODE_LOOKAHEAD_DAYS=7
+EPISODE_CANDIDATE_POOL=40
+REQUIRE_WEEKLY_CADENCE=true
 WATCH_REGION=RO
 REQUIRE_STREAMING_PROVIDER=true
 
@@ -156,17 +164,17 @@ INCLUDE_RETURNING_DOCUMENTARY_SEASONS=true
 
 Country values in `RELEASE_MARKETS` use two-letter country codes. `OUTPUT_LANGUAGE` accepts `en`, `ro`, or `bilingual`. For bilingual output, keep `TMDB_LANGUAGE=en-US` and `TMDB_FALLBACK_LANGUAGE=ro-RO`; the two TMDb languages must be different.
 
-`WATCH_REGION` also uses a two-letter country code. Streaming availability varies by country; `RO` means that only subscription services listed for Romania are used in television and documentary selections. Set `ENABLE_RETURNING_SEASONS=false` to keep only completely new general series, or `INCLUDE_RETURNING_DOCUMENTARY_SEASONS=false` to omit returning docuseries seasons.
+`WATCH_REGION` also uses a two-letter country code. Streaming availability varies by country; `RO` means that only subscription services listed for Romania are used in television and documentary selections. Set `ENABLE_EPISODES=false` to disable weekly episodes, `ENABLE_RETURNING_SEASONS=false` to keep only completely new general series, or `INCLUDE_RETURNING_DOCUMENTARY_SEASONS=false` to omit returning docuseries seasons.
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `npm run preview` | Builds and displays the selection without publishing |
-| `npm run preview-tv` | Displays new series and returning seasons without publishing |
+| `npm run preview-tv` | Displays new series, returning seasons, and weekly episodes without publishing |
 | `npm run preview-docs` | Displays only the documentary selection without publishing |
-| `npm run post-now` | Publishes new films, series, seasons, and documentaries immediately |
-| `npm run post-tv` | Publishes only new series and returning seasons immediately |
+| `npm run post-now` | Publishes new films, series, seasons, episodes, and documentaries immediately |
+| `npm run post-tv` | Publishes only new series, returning seasons, and weekly episodes immediately |
 | `npm run post-docs` | Publishes only documentary premieres immediately |
 | `npm run repost-now` | Force-publishes the complete current selection again |
 | `npm run repost-tv` | Force-publishes the current TV selections again |
@@ -185,7 +193,7 @@ Repost commands intentionally bypass duplicate prevention and do not delete olde
 
 The bot can run on a computer that remains online or on a background hosting service. Railway deployment instructions are available in [docs/RAILWAY.md](docs/RAILWAY.md).
 
-Persistent storage is required for `data/state.json`; otherwise the bot may forget which films, series, seasons, and documentaries it has already published after a redeployment.
+Persistent storage is required for `data/state.json`; otherwise the bot may forget which films, series, seasons, episodes, and documentaries it has already published after a redeployment.
 
 ## Mobile API
 

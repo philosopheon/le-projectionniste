@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   documentaryEditorialScore,
   editorialScore,
+  episodeEditorialScore,
   isDocumentary,
   qualifiesDocumentaryForSelection,
+  qualifiesEpisodeForSelection,
   qualifiesForSelection,
   qualifiesReturningSeasonForSelection,
   qualifiesSeriesForSelection,
@@ -98,6 +100,36 @@ test("clasamentul sezoanelor favorizează metadatele și scorurile disponibile",
     imdb: "8.5",
     imdbVotes: "80,000",
     rottenTomatoes: "96%"
+  });
+  assert.ok(strong > basic);
+});
+
+const completeEpisode = {
+  ...completeSeries,
+  seasonNumber: 3,
+  episodeNumber: 6,
+  episodeName: "The Weekly Chapter",
+  episodeAirDate: "2026-08-13"
+};
+
+test("filtrul episoadelor acceptă doar episoadele 2+ cu platformă", () => {
+  const episodeConfig = { requireStreamingProvider: true };
+  assert.equal(qualifiesEpisodeForSelection(completeEpisode, episodeConfig), true);
+  assert.equal(qualifiesEpisodeForSelection({ ...completeEpisode, episodeNumber: 1 }, episodeConfig), false);
+  assert.equal(qualifiesEpisodeForSelection({ ...completeEpisode, episodeAirDate: null }, episodeConfig), false);
+  assert.equal(qualifiesEpisodeForSelection({ ...completeEpisode, providers: { subscription: [] } }, episodeConfig), false);
+});
+
+test("clasamentul episoadelor favorizează numele, durata și scorurile disponibile", () => {
+  const basic = episodeEditorialScore({
+    ...completeEpisode,
+    episodeName: null,
+    episodeRuntime: null
+  }, {});
+  const strong = episodeEditorialScore(completeEpisode, {
+    imdb: "8.7",
+    imdbVotes: "90,000",
+    rottenTomatoes: "97%"
   });
   assert.ok(strong > basic);
 });

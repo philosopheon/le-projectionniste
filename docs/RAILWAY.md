@@ -14,7 +14,7 @@ Railway can run Le Projectionniste as a continuously active scheduler and serve 
 npm start
 ```
 
-The scheduler itself runs in the background. Version 0.4.0 also serves the mobile feed over HTTP, so a public Railway domain is required for the companion app.
+The scheduler itself runs in the background. Version 0.5.0 also serves films, series, seasons, weekly episodes, and documentaries through the mobile feed, so a public Railway domain is required for the companion app.
 
 ## 2. Add environment variables
 
@@ -37,6 +37,11 @@ TV_CANDIDATE_POOL=20
 ENABLE_RETURNING_SEASONS=true
 MAX_RETURNING_SEASONS=5
 RETURNING_TV_CANDIDATE_POOL=40
+ENABLE_EPISODES=true
+MAX_EPISODES=10
+EPISODE_LOOKAHEAD_DAYS=7
+EPISODE_CANDIDATE_POOL=40
+REQUIRE_WEEKLY_CADENCE=true
 ENABLE_DOCUMENTARIES=true
 MAX_DOCUMENTARIES=5
 DOCUMENTARY_LOOKAHEAD_DAYS=7
@@ -68,7 +73,7 @@ The matching variable must remain:
 STATE_FILE=/app/data/state.json
 ```
 
-Without a persistent volume, a deployment can erase both the publication history and the mobile feed. Version 0.4.0 preserves the existing state file and all previously published films, series, seasons, and documentaries.
+Without a persistent volume, a deployment can erase both the publication history and the mobile feed. Version 0.5.0 migrates the existing state and preserves all previously published films, series, seasons, and documentaries while adding episode-level duplicate prevention.
 
 For bilingual output, keep these three values together:
 
