@@ -29,6 +29,12 @@ PUBLISH_CRON=0 18 * * 4
 REFRESH_CRON=30 18 * * *
 TMDB_LANGUAGE=en-US
 TMDB_FALLBACK_LANGUAGE=en-US
+ENABLE_TV=true
+MAX_SERIES=5
+TV_LOOKAHEAD_DAYS=7
+TV_CANDIDATE_POOL=20
+WATCH_REGION=RO
+REQUIRE_STREAMING_PROVIDER=true
 STATE_FILE=/app/data/state.json
 ```
 
@@ -48,7 +54,7 @@ The matching variable must remain:
 STATE_FILE=/app/data/state.json
 ```
 
-Without a persistent volume, a deployment can erase the publication history and allow previously posted films to be selected again.
+Without a persistent volume, a deployment can erase the publication history and allow previously posted films or series to be selected again. Version 0.2.1 upgrades the existing state file automatically and preserves previously published films.
 
 ## 4. Verify the deployment
 

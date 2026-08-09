@@ -46,6 +46,12 @@ export const config = Object.freeze({
   minRuntime: integer("MIN_RUNTIME", 60, { min: 30, max: 180 }),
   requireImdbId: boolean("REQUIRE_IMDB_ID", true),
   releaseMarkets: csv("RELEASE_MARKETS", ["US", "GB", "FR", "DE", "IT", "ES", "RO", "CA", "AU", "JP", "KR", "IN"]),
+  enableTv: boolean("ENABLE_TV", true),
+  maxSeries: integer("MAX_SERIES", 5, { min: 1, max: 10 }),
+  tvLookaheadDays: integer("TV_LOOKAHEAD_DAYS", 7, { min: 1, max: 31 }),
+  tvCandidatePool: integer("TV_CANDIDATE_POOL", 20, { min: 5, max: 50 }),
+  watchRegion: text("WATCH_REGION", "RO").toUpperCase(),
+  requireStreamingProvider: boolean("REQUIRE_STREAMING_PROVIDER", true),
   language: text("TMDB_LANGUAGE", "ro-RO"),
   fallbackLanguage: text("TMDB_FALLBACK_LANGUAGE", "en-US"),
   ratingRefreshDays: integer("RATING_REFRESH_DAYS", 14, { min: 1, max: 90 }),
@@ -89,5 +95,9 @@ export function validateConfig({ requireDiscord = true } = {}) {
 
   if (!config.releaseMarkets.length || config.releaseMarkets.some((market) => !/^[A-Z]{2}$/.test(market))) {
     throw new Error("RELEASE_MARKETS trebuie să conțină coduri de țară din două litere, separate prin virgulă.");
+  }
+
+  if (!/^[A-Z]{2}$/.test(config.watchRegion)) {
+    throw new Error("WATCH_REGION trebuie să fie un cod de țară din două litere, de exemplu RO.");
   }
 }

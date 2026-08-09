@@ -5,7 +5,7 @@
 <h1 align="center">Le Projectionniste</h1>
 
 <p align="center">
-  An editorial Discord automation bot for curated international theatrical releases.
+  An editorial Discord automation bot for curated international films and new streaming series.
 </p>
 
 <p align="center">
@@ -20,9 +20,9 @@
 
 ## About
 
-Le Projectionniste is a private, non-commercial Discord film-curation bot created for **Le Cinephiles**, an independent film society.
+Le Projectionniste is a private, non-commercial Discord film-and-television curation bot created for **Le Cinephiles**, an independent film society.
 
-Each week, the bot monitors theatrical release calendars across multiple international markets, identifies relevant upcoming feature films, and publishes a curated selection directly to Discord. Rather than listing every available release, it applies an editorial ranking based on international release reach, popularity, metadata completeness, trailer availability, and existing ratings.
+Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series available by subscription in a configured country. It publishes separate curated film and television selections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
 
 Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
@@ -36,9 +36,12 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 - ranks candidates by release reach, popularity, trailer availability, and ratings;
 - publishes up to 10 rich Discord cards per week;
 - includes posters, synopses, release dates, runtimes, genres, trailers, and source links;
-- retrieves available IMDb and Rotten Tomatoes ratings through OMDb;
+- retrieves available IMDb, Rotten Tomatoes, and Metacritic ratings through OMDb;
+- selects up to 5 brand-new first-season series available by subscription in the configured country;
+- displays regional streaming platforms using JustWatch data supplied through TMDb;
+- publishes television premieres in a separate Discord section;
 - marks unavailable scores as unrated instead of inventing values;
-- rechecks recently published films for rating updates;
+- rechecks recently published films and series for rating and platform updates;
 - stores message state locally to prevent duplicate posts.
 
 ## How selection works
@@ -46,6 +49,8 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 Version 0.2 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
 
 A film opening in several monitored markets during the same week receives a stronger editorial signal. The algorithm does not automatically favor English-language films. It may publish fewer than 10 titles when a week does not contain enough well-documented releases.
+
+The television selection is regional. By default, version 0.2.1 publishes up to five completely new series whose first season premieres during the next seven days and which are listed as available by subscription in Romania. It may publish fewer titles when availability or essential metadata cannot be verified.
 
 ## Requirements
 
@@ -90,7 +95,7 @@ Start the built-in scheduler:
 npm start
 ```
 
-On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is restricted. The included `preview-now.cmd`, `post-now.cmd`, and `start-bot.cmd` files can also be opened directly.
+On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is restricted. The included `preview-now.cmd`, `preview-tv-now.cmd`, `post-now.cmd`, `post-tv-now.cmd`, and `start-bot.cmd` files can also be opened directly.
 
 ## Schedule
 
@@ -102,7 +107,7 @@ REFRESH_CRON=30 18 * * *
 ```
 
 - weekly publication: Thursday at 18:00;
-- rating refresh: every day at 18:30.
+- rating and streaming-availability refresh: every day at 18:30.
 
 ## Editorial configuration
 
@@ -116,17 +121,28 @@ REQUIRE_IMDB_ID=true
 RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 TMDB_LANGUAGE=en-US
 TMDB_FALLBACK_LANGUAGE=en-US
+
+ENABLE_TV=true
+MAX_SERIES=5
+TV_LOOKAHEAD_DAYS=7
+TV_CANDIDATE_POOL=20
+WATCH_REGION=RO
+REQUIRE_STREAMING_PROVIDER=true
 ```
 
 Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANGUAGE=ro-RO` if you prefer Romanian titles and synopses when TMDb provides them.
+
+`WATCH_REGION` also uses a two-letter country code. Streaming availability varies by country; `RO` means that only subscription services listed for Romania are used in the weekly television selection.
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `npm run preview` | Builds and displays the selection without publishing |
-| `npm run post-now` | Publishes new films immediately |
-| `npm run refresh` | Rechecks and updates available ratings |
+| `npm run preview-tv` | Displays only the television selection without publishing |
+| `npm run post-now` | Publishes new films and series immediately |
+| `npm run post-tv` | Publishes only new series immediately |
+| `npm run refresh` | Rechecks and updates ratings and streaming platforms |
 | `npm start` | Starts the automatic scheduler |
 | `npm test` | Runs the automated test suite |
 | `npm run check` | Checks the Node.js entry points for syntax errors |
@@ -135,7 +151,7 @@ Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANG
 
 The bot can run on a computer that remains online or on a background hosting service. Railway deployment instructions are available in [docs/RAILWAY.md](docs/RAILWAY.md).
 
-Persistent storage is required for `data/state.json`; otherwise the bot may forget which films it has already published after a redeployment.
+Persistent storage is required for `data/state.json`; otherwise the bot may forget which films and series it has already published after a redeployment.
 
 ## Security
 
@@ -147,9 +163,11 @@ Persistent storage is required for `data/state.json`; otherwise the bot may forg
 
 ## Data sources and attribution
 
-Movie metadata and images are provided by [TMDb](https://www.themoviedb.org/). Rating data is requested through [OMDb](https://www.omdbapi.com/).
+Movie and television metadata and images are provided by [TMDb](https://www.themoviedb.org/). Rating data is requested through [OMDb](https://www.omdbapi.com/). Regional streaming availability is supplied by [JustWatch](https://www.justwatch.com/) through TMDb.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Streaming availability data is provided by JustWatch.
 
 ## License
 
