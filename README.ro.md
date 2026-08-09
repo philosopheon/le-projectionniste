@@ -1,10 +1,10 @@
-# Le Projectionniste v0.3.1 — Bilingual Edition
+# Le Projectionniste v0.4.0 — Flux pentru aplicația mobilă
 
 [English documentation](README.md)
 
 **Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi, noile sezoane și documentarele disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
 
-Versiunea 0.3.1 introduce prezentarea bilingvă engleză–română. Antetele, datele, etichetele, disponibilitatea și mesajele de stare apar în ambele limbi, iar atunci când TMDb oferă traducerile necesare, fiecare card include separat sinopsisul și genurile în engleză și română.
+Versiunea 0.4.0 adaugă un API public read-only pentru aplicația mobilă. Acesta citește selecția deja publicată din istoricul persistent și livrează posterele TMDb, platformele, ratingurile și linkurile publice. Nu expune ID-urile mesajelor Discord, webhook-ul sau cheile API. Prezentarea bilingvă engleză–română introdusă în 0.3.1 rămâne disponibilă.
 
 ## Ce face
 
@@ -29,6 +29,8 @@ Versiunea 0.3.1 introduce prezentarea bilingvă engleză–română. Antetele, d
 - păstrează o evidență locală pentru a nu publica de două ori același film, serial, sezon sau documentar.
 - poate publica în engleză, română sau în modul bilingv engleză–română;
 - oferă comenzi controlate de republicare după schimbarea limbii de prezentare.
+- oferă aplicației mobile lista reală deja publicată printr-un API versionat;
+- transmite numai date editoriale publice, fără secrete Discord, TMDb sau OMDb.
 
 ## O precizare despre Rotten Tomatoes
 
@@ -177,7 +179,7 @@ Comenzile `repost-*` ignoră intenționat protecția împotriva duplicatelor și
 
 ## Cum interpretăm „lansări internaționale”
 
-Versiunea 0.3.1 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
+Versiunea 0.4.0 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
 
 Botul caută mai mulți candidați decât publică și păstrează numai lungmetrajele care au suficiente informații verificabile. Poate publica mai puțin de 10 titluri dacă săptămâna nu conține suficiente premiere relevante.
 
@@ -194,7 +196,7 @@ RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 
 ## Cum sunt selectate serialele
 
-Versiunea 0.3.1 păstrează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
+Versiunea 0.4.0 păstrează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
 
 Ambele selecții cer poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă. Pentru un sezon nou, IMDb, Rotten Tomatoes și Metacritic sunt prezentate explicit ca scoruri ale serialului în ansamblu, deoarece OMDb nu garantează scoruri separate pentru fiecare sezon.
 
@@ -214,7 +216,7 @@ REQUIRE_STREAMING_PROVIDER=true
 
 ## Cum sunt selectate documentarele
 
-Versiunea 0.3.1 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
+Versiunea 0.4.0 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
 
 Documentarele selectate nu mai apar în secțiunile generale de filme sau seriale. Pentru docuserii și sezoanele lor, scorurile IMDb, Rotten Tomatoes și Metacritic sunt marcate ca scoruri ale seriei în ansamblu.
 
@@ -236,6 +238,26 @@ INCLUDE_RETURNING_DOCUMENTARY_SEASONS=true
 - `data/state.json` — filmele, serialele, sezoanele și documentarele deja publicate și mesajele care pot fi actualizate;
 - `src/index.js` — programarea automată;
 - `src/jobs.js` — publicarea și actualizarea ratingurilor.
+- `src/api.js` — fluxul public read-only folosit de aplicația mobilă.
+
+## API pentru aplicația mobilă
+
+Procesul pornit cu `npm.cmd start` deservește și următoarele adrese:
+
+| Adresă | Rol |
+|---|---|
+| `GET /health` | verifică dacă serviciul Railway este activ |
+| `GET /api/v1/releases` | returnează selecția deja publicată |
+
+Fluxul este generat din `STATE_FILE`; nu caută o selecție nouă și nu publică nimic pe Discord. Setările implicite sunt:
+
+```env
+API_ENABLED=true
+API_CORS_ORIGIN=*
+API_MAX_ITEMS=100
+```
+
+Railway furnizează automat variabila `PORT`, iar serverul ascultă pe `0.0.0.0`. Aplicația mobilă primește numai domeniul HTTPS public, niciodată cheile sau webhook-ul.
 
 ## Probleme frecvente
 
