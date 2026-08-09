@@ -1,0 +1,93 @@
+import "dotenv/config";
+import path from "node:path";
+
+function text(name, fallback = "") {
+  const value = process.env[name];
+  return value === undefined ? fallback : value.trim();
+}
+
+function integer(name, fallback, { min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const raw = text(name);
+  if (!raw) return fallback;
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} trebuie să fie un număr întreg între ${min} și ${max}.`);
+  }
+  return value;
+}
+
+function boolean(name, fallback = false) {
+  const raw = text(name);
+  if (!raw) return fallback;
+  if (["1", "true", "yes", "on"].includes(raw.toLowerCase())) return true;
+  if (["0", "false", "no", "off"].includes(raw.toLowerCase())) return false;
+  throw new Error(`${name} trebuie să fie true sau false.`);
+}
+
+function csv(name, fallback = []) {
+  const raw = text(name);
+  if (!raw) return fallback;
+  return [...new Set(raw.split(",").map((value) => value.trim().toUpperCase()).filter(Boolean))];
+}
+
+export const config = Object.freeze({
+  discordWebhookUrl: text("DISCORD_WEBHOOK_URL"),
+  tmdbApiKey: text("TMDB_API_KEY"),
+  omdbApiKey: text("OMDB_API_KEY"),
+  botName: text("BOT_NAME", "Le Projectionniste"),
+  botAvatarUrl: text("BOT_AVATAR_URL"),
+  timezone: text("TIMEZONE", "Europe/Bucharest"),
+  publishCron: text("PUBLISH_CRON", "0 18 * * 4"),
+  refreshCron: text("REFRESH_CRON", "30 18 * * *"),
+  maxMovies: integer("MAX_MOVIES", 10, { min: 1, max: 20 }),
+  lookaheadDays: integer("LOOKAHEAD_DAYS", 7, { min: 1, max: 31 }),
+  discoveryPages: integer("DISCOVERY_PAGES", 2, { min: 1, max: 5 }),
+  candidatePool: integer("CANDIDATE_POOL", 30, { min: 10, max: 80 }),
+  minRuntime: integer("MIN_RUNTIME", 60, { min: 30, max: 180 }),
+  requireImdbId: boolean("REQUIRE_IMDB_ID", true),
+  releaseMarkets: csv("RELEASE_MARKETS", ["US", "GB", "FR", "DE", "IT", "ES", "RO", "CA", "AU", "JP", "KR", "IN"]),
+  language: text("TMDB_LANGUAGE", "ro-RO"),
+  fallbackLanguage: text("TMDB_FALLBACK_LANGUAGE", "en-US"),
+  ratingRefreshDays: integer("RATING_REFRESH_DAYS", 14, { min: 1, max: 90 }),
+  runOnStart: boolean("RUN_ON_START", false),
+  stateFile: path.resolve(process.cwd(), text("STATE_FILE", "data/state.json"))
+});
+
+export function validateConfig({ requireDiscord = true } = {}) {
+  const missing = [];
+  if (!config.tmdbApiKey || config.tmdbApiKey === "replace_me") missing.push("TMDB_API_KEY");
+  if (!config.omdbApiKey || config.omdbApiKey === "replace_me") missing.push("OMDB_API_KEY");
+  if (
+    requireDiscord &&
+    (!config.discordWebhookUrl || config.discordWebhookUrl.includes("REPLACE_ME"))
+  ) {
+    missing.push("DISCORD_WEBHOOK_URL");
+  }
+
+  if (missing.length) {
+    throw new Error(`Lipsesc valorile: ${missing.join(", ")}. Completează fișierul .env.`);
+  }
+
+  if (requireDiscord) {
+    let webhook;
+    try {
+      webhook = new URL(config.discordWebhookUrl);
+    } catch {
+      throw new Error("DISCORD_WEBHOOK_URL nu este un URL valid.");
+    }
+    const isDiscord = ["discord.com", "discordapp.com"].includes(webhook.hostname);
+    if (!isDiscord || !webhook.pathname.startsWith("/api/webhooks/")) {
+      throw new Error("DISCORD_WEBHOOK_URL nu pare a fi un webhook Discord valid.");
+    }
+  }
+
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: config.timezone }).format(new Date());
+  } catch {
+    throw new Error(`TIMEZONE nu este valid: ${config.timezone}`);
+  }
+
+  if (!config.releaseMarkets.length || config.releaseMarkets.some((market) => !/^[A-Z]{2}$/.test(market))) {
+    throw new Error("RELEASE_MARKETS trebuie să conțină coduri de țară din două litere, separate prin virgulă.");
+  }
+}

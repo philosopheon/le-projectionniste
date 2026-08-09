@@ -1,0 +1,22 @@
+{
+  "name": "le-projectionniste",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Bot Discord cu selecție editorială de premiere cinematografice internaționale, IMDb și Rotten Tomatoes.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "post-now": "node src/cli.js publish",
+    "refresh": "node src/cli.js refresh",
+    "preview": "node src/cli.js preview",
+    "check": "node --check src/index.js && node --check src/cli.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "node-cron": "^4.6.0"
+  }
+}
