@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Bot Discord cu selecție editorială de premiere cinematografice internaționale, IMDb și Rotten Tomatoes.",
+  "description": "Editorial Discord automation for curated international theatrical releases, powered by TMDb and OMDb.",
   "engines": {
     "node": ">=20.0.0"
   },

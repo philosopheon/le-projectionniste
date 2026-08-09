@@ -1,176 +1,158 @@
-# Le Projectionniste v0.2
+<p align="center">
+  <img src="assets/le-projectionniste-logo.png" alt="Le Projectionniste logo" width="240">
+</p>
 
-**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale ale următoarelor șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, iar OMDb pentru scorurile IMDb și Rotten Tomatoes.
+<h1 align="center">Le Projectionniste</h1>
 
-## Ce face
+<p align="center">
+  An editorial Discord automation bot for curated international theatrical releases.
+</p>
 
-- publică maximum 10 premiere internaționale în fiecare joi la 18:00;
-- urmărește lansările cinematografice din 12 piețe internaționale și unește duplicatele;
-- favorizează lansarea teatrală largă înaintea celei limitate;
-- exclude automat filmele fără pagină IMDb, poster sau sinopsis și scurtmetrajele cunoscute;
-- clasează candidații după răspândirea lansării, popularitate, trailer și scorurile deja disponibile;
-- trimite câte un card Discord pentru fiecare film;
-- afișează posterul, sinopsisul, data lansării, durata, genurile și trailerul;
-- afișează IMDb și Rotten Tomatoes atunci când există;
-- scrie „Încă neevaluat” în loc să inventeze un scor;
-- verifică zilnic, timp de 14 zile, dacă au apărut ratinguri noi;
-- editează mesajele existente când scorurile se schimbă;
-- păstrează o evidență locală pentru a nu publica același film de două ori.
+<p align="center">
+  <a href="https://github.com/philosopheon/le-projectionniste/actions/workflows/test.yml"><img src="https://github.com/philosopheon/le-projectionniste/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c8a45d" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D20-43853d" alt="Node.js 20 or newer">
+</p>
 
-## O precizare despre Rotten Tomatoes
+<p align="center">
+  <a href="README.ro.md">Documentație în limba română</a>
+</p>
 
-OMDb oferă de regulă Tomatometer-ul Rotten Tomatoes disponibil pentru film. Audience Score nu este garantat de sursa folosită și nu este afișat dacă nu poate fi obținut în mod sigur.
+## About
 
-## 1. Pregătirea canalului Discord
+Le Projectionniste is a private, non-commercial Discord film-curation bot created for **Le Cinephiles**, an independent film society.
 
-În categoria **LA PROGRAMMATION**, creează un canal text numit:
+Each week, the bot monitors theatrical release calendars across multiple international markets, identifies relevant upcoming feature films, and publishes a curated selection directly to Discord. Rather than listing every available release, it applies an editorial ranking based on international release reach, popularity, metadata completeness, trailer availability, and existing ratings.
 
-`#nouveautes-cinema`
+Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
-Apoi:
+## Features
 
-1. Click dreapta pe canal → **Edit Channel**.
-2. Intră la **Integrations → Webhooks**.
-3. Apasă **New Webhook**.
-4. Numește-l `Le Projectionniste`.
-5. Încarcă logoul Le Cinephiles.
-6. Apasă **Copy Webhook URL**.
+- monitors theatrical releases across 12 international markets;
+- prioritizes wide theatrical releases over limited releases;
+- removes duplicates found in multiple regional calendars;
+- excludes entries without an IMDb page, poster, or synopsis;
+- filters known short films below the configured runtime threshold;
+- ranks candidates by release reach, popularity, trailer availability, and ratings;
+- publishes up to 10 rich Discord cards per week;
+- includes posters, synopses, release dates, runtimes, genres, trailers, and source links;
+- retrieves available IMDb and Rotten Tomatoes ratings through OMDb;
+- marks unavailable scores as unrated instead of inventing values;
+- rechecks recently published films for rating updates;
+- stores message state locally to prevent duplicate posts.
 
-Webhook-ul este un secret. Nu îl publica și nu îl trimite altor persoane.
+## How selection works
 
-## 2. Cheile API
+Version 0.2 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
 
-Ai nevoie de:
+A film opening in several monitored markets during the same week receives a stronger editorial signal. The algorithm does not automatically favor English-language films. It may publish fewer than 10 titles when a week does not contain enough well-documented releases.
 
-- un API Key de la [TMDb](https://developer.themoviedb.org/reference/getting-started);
-- un API Key de la [OMDb](https://www.omdbapi.com/apikey.aspx).
+## Requirements
 
-Cheile nu se introduc în cod și nu se trimit în conversații. Ele sunt păstrate numai în fișierul local `.env`.
+- Node.js 20 or newer;
+- a Discord webhook;
+- a TMDb API Key (v3 auth);
+- an OMDb API key.
 
-## 3. Instalarea pe Windows
+## Quick start
 
-1. Instalează [Node.js](https://nodejs.org/) versiunea 20 sau mai nouă.
-2. Dezarhivează proiectul într-un folder permanent.
-3. Redenumește `.env.example` în `.env`.
-4. Deschide `.env` cu Notepad.
-5. Completează:
+```bash
+git clone https://github.com/philosopheon/le-projectionniste.git
+cd le-projectionniste
+npm install
+```
+
+Copy `.env.example` to `.env`, then provide your own secrets:
 
 ```env
-DISCORD_WEBHOOK_URL=webhook-ul_copiat_din_discord
-TMDB_API_KEY=cheia_ta_tmdb
-OMDB_API_KEY=cheia_ta_omdb
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...
+TMDB_API_KEY=your_tmdb_v3_api_key
+OMDB_API_KEY=your_omdb_api_key
 ```
 
-6. Deschide Terminal sau PowerShell în folderul proiectului.
-7. Rulează:
+Never commit `.env`. The file is excluded by `.gitignore`.
 
-```powershell
-npm.cmd install
-npm.cmd test
-npm.cmd run preview
+Preview the weekly selection without publishing anything:
+
+```bash
+npm run preview
 ```
 
-Pe unele calculatoare, PowerShell blochează scriptul `npm.ps1`. Folosirea comenzii `npm.cmd` evită modificarea politicii de securitate Windows.
+Publish the current selection:
 
-Comanda `preview` afișează filmele în terminal fără să trimită nimic pe Discord.
-Poți folosi și fișierul `preview-now.cmd` prin dublu click.
-
-## 4. Prima publicare
-
-După ce previzualizarea arată bine, rulează:
-
-```powershell
-npm.cmd run post-now
+```bash
+npm run post-now
 ```
 
-Poți folosi și fișierul `post-now.cmd` prin dublu click.
+Start the built-in scheduler:
 
-## 5. Pornirea automată
-
-Rulează:
-
-```powershell
-npm.cmd start
+```bash
+npm start
 ```
 
-Sau pornește `start-bot.cmd` prin dublu click. Fereastra trebuie să rămână deschisă. Pentru funcționare permanentă, proiectul trebuie rulat pe un calculator sau pe un serviciu de găzduire care rămâne activ și păstrează folderul `data`.
+On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is restricted. The included `preview-now.cmd`, `post-now.cmd`, and `start-bot.cmd` files can also be opened directly.
 
-## Programul implicit
+## Schedule
+
+The default schedule uses the `Europe/Bucharest` time zone:
 
 ```env
-TIMEZONE=Europe/Bucharest
 PUBLISH_CRON=0 18 * * 4
 REFRESH_CRON=30 18 * * *
 ```
 
-- publicare: joi, 18:00;
-- actualizare scoruri: zilnic, 18:30.
+- weekly publication: Thursday at 18:00;
+- rating refresh: every day at 18:30.
 
-## Comenzi
-
-| Comandă | Efect |
-|---|---|
-| `npm.cmd run preview` | Arată selecția fără publicare |
-| `npm.cmd run post-now` | Publică imediat filmele noi |
-| `npm.cmd run refresh` | Verifică și actualizează ratingurile |
-| `npm.cmd start` | Pornește programarea automată |
-| `npm.cmd test` | Rulează testele locale |
-
-## Cum interpretăm „lansări internaționale”
-
-Versiunea 0.2 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
-
-Botul caută mai mulți candidați decât publică și păstrează numai lungmetrajele care au suficiente informații verificabile. Poate publica mai puțin de 10 titluri dacă săptămâna nu conține suficiente premiere relevante.
-
-Setările pot fi ajustate în `.env`:
+## Editorial configuration
 
 ```env
+MAX_MOVIES=10
+LOOKAHEAD_DAYS=7
+DISCOVERY_PAGES=2
 CANDIDATE_POOL=30
 MIN_RUNTIME=60
 REQUIRE_IMDB_ID=true
 RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
+TMDB_LANGUAGE=en-US
+TMDB_FALLBACK_LANGUAGE=en-US
 ```
 
-`RELEASE_MARKETS` folosește coduri de țară din două litere. `REQUIRE_IMDB_ID=true` păstrează doar filmele care pot avea link IMDb și ratinguri OMDb.
+Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANGUAGE=ro-RO` if you prefer Romanian titles and synopses when TMDb provides them.
 
-## Fișiere importante
+## Commands
 
-- `.env` — secretele locale; nu se distribuie;
-- `data/state.json` — filmele deja publicate și mesajele care pot fi actualizate;
-- `src/index.js` — programarea automată;
-- `src/jobs.js` — publicarea și actualizarea ratingurilor.
+| Command | Purpose |
+|---|---|
+| `npm run preview` | Builds and displays the selection without publishing |
+| `npm run post-now` | Publishes new films immediately |
+| `npm run refresh` | Rechecks and updates available ratings |
+| `npm start` | Starts the automatic scheduler |
+| `npm test` | Runs the automated test suite |
+| `npm run check` | Checks the Node.js entry points for syntax errors |
 
-## Probleme frecvente
+## Deployment
 
-### „Lipsesc valorile...”
+The bot can run on a computer that remains online or on a background hosting service. Railway deployment instructions are available in [docs/RAILWAY.md](docs/RAILWAY.md).
 
-Fișierul `.env` nu există sau una dintre cele trei valori nu a fost completată.
+Persistent storage is required for `data/state.json`; otherwise the bot may forget which films it has already published after a redeployment.
 
-### Nu apare Rotten Tomatoes
+## Security
 
-Filmul poate să nu aibă încă un Tomatometer sau OMDb poate să nu îl fi indexat. Botul va reverifica automat.
+- never commit `.env` or paste its contents into an issue;
+- treat the Discord webhook as a password;
+- regenerate any key or webhook that has been exposed;
+- keep production secrets in the hosting provider's environment-variable settings;
+- do not grant the webhook or bot Administrator permissions.
 
-### Preview-ul afișează mai puțin de 10 filme
+## Data sources and attribution
 
-Este comportamentul intenționat al filtrului editorial. Filmele fără pagină IMDb, poster, sinopsis sau cu durată cunoscută sub pragul configurat sunt omise.
-
-### Webhook 401 sau 404
-
-Webhook-ul a fost copiat greșit sau a fost șters. Creează unul nou și înlocuiește `DISCORD_WEBHOOK_URL`.
-
-### Botul nu publică la ora stabilită
-
-Procesul `npm start` trebuie să fie activ. Verifică și `TIMEZONE=Europe/Bucharest`.
-
-## Securitate
-
-- nu încărca `.env` pe internet;
-- nu publica webhook-ul;
-- dacă un secret a fost expus, regenerează-l imediat;
-- botul nu are acces la alte canale și nu are nevoie de permisiunea Administrator.
-
-## Surse și atribuire
-
-Metadatele și imaginile cinematografice provin din TMDb, iar ratingurile sunt solicitate prin OMDb.
+Movie metadata and images are provided by [TMDb](https://www.themoviedb.org/). Rating data is requested through [OMDb](https://www.omdbapi.com/).
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## License
+
+Copyright © 2026 Phillip S. Dănăilă.
+
+Released under the [MIT License](LICENSE).

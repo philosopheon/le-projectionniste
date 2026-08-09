@@ -1,0 +1,65 @@
+# Deploying Le Projectionniste on Railway
+
+Railway can run Le Projectionniste as a continuously active background service. The repository contains no production secrets; configure them in Railway after deployment.
+
+## 1. Create the service
+
+1. Sign in to [Railway](https://railway.com/).
+2. Create a new project.
+3. Select **Deploy from GitHub repo**.
+4. Choose `philosopheon/le-projectionniste`.
+5. Keep the start command as:
+
+```text
+npm start
+```
+
+The bot is a background process and does not need a public HTTP domain.
+
+## 2. Add environment variables
+
+Open the service's **Variables** section and add:
+
+```env
+DISCORD_WEBHOOK_URL=your_complete_discord_webhook
+TMDB_API_KEY=your_tmdb_v3_api_key
+OMDB_API_KEY=your_omdb_api_key
+TIMEZONE=Europe/Bucharest
+PUBLISH_CRON=0 18 * * 4
+REFRESH_CRON=30 18 * * *
+TMDB_LANGUAGE=en-US
+TMDB_FALLBACK_LANGUAGE=en-US
+STATE_FILE=/app/data/state.json
+```
+
+Do not upload the local `.env` file and do not place secret values in repository files, build logs, issues, or screenshots.
+
+## 3. Add persistent storage
+
+Attach a Railway Volume to the service and mount it at:
+
+```text
+/app/data
+```
+
+The matching variable must remain:
+
+```env
+STATE_FILE=/app/data/state.json
+```
+
+Without a persistent volume, a deployment can erase the publication history and allow previously posted films to be selected again.
+
+## 4. Verify the deployment
+
+Open the Railway deployment logs. A successful start displays:
+
+```text
+Le Projectionniste este activ. Fus orar: Europe/Bucharest
+```
+
+The process must remain active for the built-in `node-cron` schedules to run. Use `npm run post-now` locally when you want to review and publish a selection manually.
+
+## Updating
+
+Once the Railway service is connected to GitHub, new commits on the configured production branch can trigger a redeployment. Confirm that the Volume remains attached and that the environment variables are still present after configuration changes.
