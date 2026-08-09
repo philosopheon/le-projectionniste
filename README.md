@@ -5,7 +5,7 @@
 <h1 align="center">Le Projectionniste</h1>
 
 <p align="center">
-  An editorial Discord automation bot for curated international films, new streaming series, and returning seasons.
+  An editorial Discord automation bot for curated films, series, returning seasons, and streaming documentaries.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 Le Projectionniste is a private, non-commercial Discord film-and-television curation bot created for **Le Cinephiles**, an independent film society.
 
-Each week, the bot monitors theatrical release calendars across multiple international markets and identifies both brand-new streaming series and new seasons of existing series available by subscription in a configured country. It publishes separate curated film, new-series, and returning-season selections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
+Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series, new seasons of existing series, and documentary premieres available by subscription in a configured country. It publishes separate curated film, television, and documentary selections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
 
 Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
@@ -42,17 +42,21 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 - displays regional streaming platforms using JustWatch data supplied through TMDb;
 - publishes new series and returning seasons in separate Discord sections;
 - clearly labels IMDb, Rotten Tomatoes, and Metacritic values on returning-season cards as overall series ratings;
+- selects up to 5 documentary films, new docuseries, and returning docuseries seasons available by subscription;
+- keeps documentaries in a dedicated Discord section and removes them from the general film and television selections;
 - marks unavailable scores as unrated instead of inventing values;
-- rechecks recently published films and series for rating and platform updates;
+- rechecks recently published films, series, seasons, and documentaries for rating and platform updates;
 - stores message state locally to prevent duplicate posts.
 
 ## How selection works
 
-Version 0.2 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
+Version 0.3.0 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
 
 A film opening in several monitored markets during the same week receives a stronger editorial signal. The algorithm does not automatically favor English-language films. It may publish fewer than 10 titles when a week does not contain enough well-documented releases.
 
-The television selection is regional. By default, version 0.2.2 publishes up to five completely new series whose first season premieres during the next seven days, plus up to five existing series whose season 2 or later starts in the same window. Only subscription services listed for Romania are accepted. A show with ordinary episodes airing during the week is not treated as a new-season premiere unless the season's own air date falls inside the window. The bot may publish fewer titles when availability or essential metadata cannot be verified.
+The television selection is regional. By default, version 0.3.0 publishes up to five completely new series whose first season premieres during the next seven days, plus up to five existing series whose season 2 or later starts in the same window. Only subscription services listed for Romania are accepted. A show with ordinary episodes airing during the week is not treated as a new-season premiere unless the season's own air date falls inside the window.
+
+The documentary section combines up to five new documentary films, new docuseries, and season 2+ documentary premieres. A candidate must use TMDb's Documentary genre, have the essential editorial metadata, and be listed on a subscription platform in the configured region. Ratings for a docuseries or one of its seasons are explicitly labelled as overall series ratings. The bot may publish fewer titles when availability or essential metadata cannot be verified.
 
 ## Requirements
 
@@ -97,7 +101,7 @@ Start the built-in scheduler:
 npm start
 ```
 
-On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is restricted. The included `preview-now.cmd`, `preview-tv-now.cmd`, `post-now.cmd`, `post-tv-now.cmd`, and `start-bot.cmd` files can also be opened directly.
+On Windows PowerShell, use `npm.cmd` instead of `npm` if script execution is restricted. The included preview, publication, and startup `.cmd` helpers can also be opened directly, including `preview-docs-now.cmd` and `post-docs-now.cmd`.
 
 ## Schedule
 
@@ -133,11 +137,19 @@ MAX_RETURNING_SEASONS=5
 RETURNING_TV_CANDIDATE_POOL=40
 WATCH_REGION=RO
 REQUIRE_STREAMING_PROVIDER=true
+
+ENABLE_DOCUMENTARIES=true
+MAX_DOCUMENTARIES=5
+DOCUMENTARY_LOOKAHEAD_DAYS=7
+DOCUMENTARY_CANDIDATE_POOL=20
+DOCUMENTARY_MIN_RUNTIME=40
+REQUIRE_DOCUMENTARY_IMDB_ID=false
+INCLUDE_RETURNING_DOCUMENTARY_SEASONS=true
 ```
 
 Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANGUAGE=ro-RO` if you prefer Romanian titles and synopses when TMDb provides them.
 
-`WATCH_REGION` also uses a two-letter country code. Streaming availability varies by country; `RO` means that only subscription services listed for Romania are used in both television selections. Set `ENABLE_RETURNING_SEASONS=false` to keep only completely new series.
+`WATCH_REGION` also uses a two-letter country code. Streaming availability varies by country; `RO` means that only subscription services listed for Romania are used in television and documentary selections. Set `ENABLE_RETURNING_SEASONS=false` to keep only completely new general series, or `INCLUDE_RETURNING_DOCUMENTARY_SEASONS=false` to omit returning docuseries seasons.
 
 ## Commands
 
@@ -145,8 +157,10 @@ Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANG
 |---|---|
 | `npm run preview` | Builds and displays the selection without publishing |
 | `npm run preview-tv` | Displays new series and returning seasons without publishing |
-| `npm run post-now` | Publishes new films, series, and seasons immediately |
+| `npm run preview-docs` | Displays only the documentary selection without publishing |
+| `npm run post-now` | Publishes new films, series, seasons, and documentaries immediately |
 | `npm run post-tv` | Publishes only new series and returning seasons immediately |
+| `npm run post-docs` | Publishes only documentary premieres immediately |
 | `npm run refresh` | Rechecks and updates ratings and streaming platforms |
 | `npm start` | Starts the automatic scheduler |
 | `npm test` | Runs the automated test suite |
@@ -156,7 +170,7 @@ Country values in `RELEASE_MARKETS` use two-letter country codes. Set `TMDB_LANG
 
 The bot can run on a computer that remains online or on a background hosting service. Railway deployment instructions are available in [docs/RAILWAY.md](docs/RAILWAY.md).
 
-Persistent storage is required for `data/state.json`; otherwise the bot may forget which films and series it has already published after a redeployment.
+Persistent storage is required for `data/state.json`; otherwise the bot may forget which films, series, seasons, and documentaries it has already published after a redeployment.
 
 ## Security
 

@@ -62,6 +62,59 @@ test("enrichMovie folosește limba de rezervă pentru sinopsis și trailer", asy
   assert.deepEqual(result.releaseMarkets, ["FR", "RO"]);
 });
 
+test("discoverDocumentaryMovies filtrează genul documentar și streamingul din România", async () => {
+  const client = new TMDbClient({ apiKey: "test", discoveryPages: 1 });
+  let request;
+  client.request = async (path, params) => {
+    request = { path, params };
+    return {
+      results: [
+        { id: 40, release_date: "2026-08-12", genre_ids: [99], popularity: 20 },
+        { id: 41, release_date: "2026-08-16", genre_ids: [99], popularity: 50 }
+      ]
+    };
+  };
+
+  const results = await client.discoverDocumentaryMovies({
+    startDate: "2026-08-08",
+    endDate: "2026-08-14",
+    watchRegion: "RO",
+    requireStreamingProvider: true
+  });
+
+  assert.deepEqual(results.map((movie) => movie.id), [40]);
+  assert.equal(request.path, "/discover/movie");
+  assert.equal(request.params.with_genres, "99");
+  assert.equal(request.params.watch_region, "RO");
+  assert.equal(request.params.with_watch_monetization_types, "flatrate");
+  assert.equal(request.params["primary_release_date.gte"], "2026-08-08");
+});
+
+test("enrichDocumentaryMovie adaugă platformele regionale", async () => {
+  const client = new TMDbClient({ apiKey: "test" });
+  client.enrichMovie = async () => ({
+    tmdbId: 40,
+    imdbId: "tt4040",
+    title: "Documentary",
+    releaseDate: "2026-08-12",
+    genreIds: [99]
+  });
+  client.getMovieAvailability = async () => ({
+    region: "RO",
+    link: "https://www.themoviedb.org/movie/40/watch",
+    subscription: ["Netflix"],
+    free: [],
+    ads: [],
+    rent: [],
+    buy: []
+  });
+
+  const result = await client.enrichDocumentaryMovie({ id: 40 }, { watchRegion: "RO" });
+  assert.equal(result.documentaryType, "movie");
+  assert.equal(result.watchRegion, "RO");
+  assert.deepEqual(result.providers.subscription, ["Netflix"]);
+});
+
 test("discoverNewSeries filtrează premierele și disponibilitatea regională", async () => {
   const client = new TMDbClient({ apiKey: "test", discoveryPages: 1 });
   let request;
@@ -79,7 +132,8 @@ test("discoverNewSeries filtrează premierele și disponibilitatea regională", 
     startDate: "2026-08-08",
     endDate: "2026-08-14",
     watchRegion: "RO",
-    requireStreamingProvider: true
+    requireStreamingProvider: true,
+    genreId: 99
   });
 
   assert.deepEqual(results.map((series) => series.id), [1]);
@@ -87,6 +141,7 @@ test("discoverNewSeries filtrează premierele și disponibilitatea regională", 
   assert.equal(request.params.watch_region, "RO");
   assert.equal(request.params.with_watch_monetization_types, "flatrate");
   assert.equal(request.params["first_air_date.gte"], "2026-08-08");
+  assert.equal(request.params.with_genres, "99");
 });
 
 test("discoverReturningSeries caută difuzări în fereastră și disponibilitate regională", async () => {
@@ -101,7 +156,8 @@ test("discoverReturningSeries caută difuzări în fereastră și disponibilitat
     startDate: "2026-08-08",
     endDate: "2026-08-14",
     watchRegion: "RO",
-    requireStreamingProvider: true
+    requireStreamingProvider: true,
+    genreId: 99
   });
 
   assert.deepEqual(results.map((series) => series.id), [10]);
@@ -111,6 +167,7 @@ test("discoverReturningSeries caută difuzări în fereastră și disponibilitat
   assert.equal(request.params.watch_region, "RO");
   assert.equal(request.params.with_watch_monetization_types, "flatrate");
   assert.equal(request.params["first_air_date.gte"], undefined);
+  assert.equal(request.params.with_genres, "99");
 });
 
 test("findReturningSeasonPremieres exclude sezonul 1 și sezoanele din afara ferestrei", () => {

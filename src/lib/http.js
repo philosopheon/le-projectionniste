@@ -16,7 +16,7 @@ export async function fetchJson(url, options = {}) {
         signal: AbortSignal.timeout(timeoutMs),
         headers: {
           accept: "application/json",
-          "user-agent": "Le-Projectionniste/0.2.2",
+          "user-agent": "Le-Projectionniste/0.3.0",
           ...(fetchOptions.headers ?? {})
         }
       });

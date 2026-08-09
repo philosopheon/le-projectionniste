@@ -2,6 +2,7 @@ import { fetchJson } from "../lib/http.js";
 
 const API_BASE = "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p/w500";
+export const DOCUMENTARY_GENRE_ID = 99;
 
 function chooseTrailer(videos = []) {
   return videos
@@ -168,6 +169,7 @@ export class TMDbClient {
       releaseDate,
       runtime: localized.runtime ?? fallback.runtime ?? null,
       genres: (localized.genres?.length ? localized.genres : fallback.genres ?? []).map((genre) => genre.name),
+      genreIds: (localized.genres?.length ? localized.genres : fallback.genres ?? []).map((genre) => genre.id),
       posterUrl: posterPath ? `${IMAGE_BASE}${posterPath}` : null,
       trailerUrl: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
       tmdbUrl: `https://www.themoviedb.org/movie/${summary.id}`,
@@ -180,7 +182,56 @@ export class TMDbClient {
     };
   }
 
-  async discoverNewSeries({ startDate, endDate, watchRegion = "RO", requireStreamingProvider = true }) {
+  async discoverDocumentaryMovies({ startDate, endDate, watchRegion = "RO", requireStreamingProvider = true }) {
+    const requests = [];
+    for (let page = 1; page <= this.discoveryPages; page += 1) {
+      requests.push(this.request("/discover/movie", {
+        language: this.fallbackLanguage,
+        include_adult: "false",
+        include_video: "false",
+        sort_by: "popularity.desc",
+        "primary_release_date.gte": startDate,
+        "primary_release_date.lte": endDate,
+        with_genres: String(DOCUMENTARY_GENRE_ID),
+        watch_region: watchRegion,
+        ...(requireStreamingProvider ? { with_watch_monetization_types: "flatrate" } : {}),
+        page: String(page)
+      }));
+    }
+
+    return uniqueById((await Promise.all(requests)).flatMap((response) => response.results ?? []))
+      .filter((movie) => movie.release_date >= startDate && movie.release_date <= endDate)
+      .sort((a, b) => preliminaryScore(b) - preliminaryScore(a));
+  }
+
+  async movieWatchProviders(movieId) {
+    return this.request(`/movie/${movieId}/watch/providers`);
+  }
+
+  async getMovieAvailability(movieId, watchRegion = "RO") {
+    return normalizeWatchProviders(await this.movieWatchProviders(movieId), watchRegion);
+  }
+
+  async enrichDocumentaryMovie(summary, { watchRegion = "RO" } = {}) {
+    const [movie, providers] = await Promise.all([
+      this.enrichMovie(summary),
+      this.getMovieAvailability(summary.id, watchRegion)
+    ]);
+    return {
+      ...movie,
+      documentaryType: "movie",
+      providers,
+      watchRegion: providers.region
+    };
+  }
+
+  async discoverNewSeries({
+    startDate,
+    endDate,
+    watchRegion = "RO",
+    requireStreamingProvider = true,
+    genreId = null
+  }) {
     const requests = [];
     for (let page = 1; page <= this.discoveryPages; page += 1) {
       requests.push(this.request("/discover/tv", {
@@ -191,6 +242,7 @@ export class TMDbClient {
         "first_air_date.gte": startDate,
         "first_air_date.lte": endDate,
         watch_region: watchRegion,
+        ...(genreId ? { with_genres: String(genreId) } : {}),
         ...(requireStreamingProvider ? { with_watch_monetization_types: "flatrate" } : {}),
         page: String(page)
       }));
@@ -202,7 +254,13 @@ export class TMDbClient {
       .sort((a, b) => preliminarySeriesScore(b) - preliminarySeriesScore(a));
   }
 
-  async discoverReturningSeries({ startDate, endDate, watchRegion = "RO", requireStreamingProvider = true }) {
+  async discoverReturningSeries({
+    startDate,
+    endDate,
+    watchRegion = "RO",
+    requireStreamingProvider = true,
+    genreId = null
+  }) {
     const requests = [];
     for (let page = 1; page <= this.discoveryPages; page += 1) {
       requests.push(this.request("/discover/tv", {
@@ -213,6 +271,7 @@ export class TMDbClient {
         "air_date.gte": startDate,
         "air_date.lte": endDate,
         watch_region: watchRegion,
+        ...(genreId ? { with_genres: String(genreId) } : {}),
         ...(requireStreamingProvider ? { with_watch_monetization_types: "flatrate" } : {}),
         page: String(page)
       }));
@@ -268,7 +327,9 @@ export class TMDbClient {
       episodeRuntime: runtimes[0] ?? null,
       numberOfSeasons: localized.number_of_seasons ?? fallback.number_of_seasons ?? null,
       numberOfEpisodes: localized.number_of_episodes ?? fallback.number_of_episodes ?? null,
+      seriesType: localized.type ?? fallback.type ?? null,
       genres: (localized.genres?.length ? localized.genres : fallback.genres ?? []).map((genre) => genre.name),
+      genreIds: (localized.genres?.length ? localized.genres : fallback.genres ?? []).map((genre) => genre.id),
       posterUrl: posterPath ? `${IMAGE_BASE}${posterPath}` : null,
       trailerUrl: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
       tmdbUrl: `https://www.themoviedb.org/tv/${summary.id}`,
@@ -312,6 +373,8 @@ export class TMDbClient {
       .filter(Boolean);
     const genres = (localized.genres?.length ? localized.genres : fallback.genres ?? [])
       .map((genre) => genre.name);
+    const genreIds = (localized.genres?.length ? localized.genres : fallback.genres ?? [])
+      .map((genre) => genre.id);
 
     return seasonNumbers.map((seasonNumber) => {
       const localizedSeason = localizedByNumber.get(seasonNumber) ?? {};
@@ -340,7 +403,9 @@ export class TMDbClient {
         episodeCount: localizedSeason.episode_count ?? fallbackSeason.episode_count ?? null,
         episodeRuntime: runtimes[0] ?? null,
         numberOfSeasons: localized.number_of_seasons ?? fallback.number_of_seasons ?? null,
+        seriesType: localized.type ?? fallback.type ?? null,
         genres,
+        genreIds,
         posterUrl: posterPath ? `${IMAGE_BASE}${posterPath}` : null,
         trailerUrl: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
         tmdbUrl: `https://www.themoviedb.org/tv/${summary.id}/season/${seasonNumber}`,

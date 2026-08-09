@@ -1,8 +1,8 @@
-# Le Projectionniste v0.2.2 — New Seasons Edition
+# Le Projectionniste v0.3.0 — Documentary Edition
 
 [English documentation](README.md)
 
-**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi și noile sezoane ale serialelor existente disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
+**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi, noile sezoane și documentarele disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
 
 ## Ce face
 
@@ -19,10 +19,12 @@
 - păstrează numai serialele cu o platformă de abonament confirmată în regiunea configurată;
 - afișează platformele disponibile în România și atribuie informația către JustWatch;
 - marchează scorurile din cardurile sezoanelor ca scoruri generale ale serialului, nu ale sezonului;
+- publică separat maximum 5 filme documentare, docuserii noi și sezoane noi de docuserii;
+- elimină documentarele din secțiunile generale pentru a nu le publica de două ori;
 - scrie „Încă neevaluat” în loc să inventeze un scor;
 - verifică zilnic, timp de 14 zile, dacă au apărut ratinguri sau platforme noi;
 - editează mesajele existente când scorurile se schimbă;
-- păstrează o evidență locală pentru a nu publica de două ori același film, serial sau sezon.
+- păstrează o evidență locală pentru a nu publica de două ori același film, serial, sezon sau documentar.
 
 ## O precizare despre Rotten Tomatoes
 
@@ -90,6 +92,14 @@ npm.cmd run preview-tv
 
 Poți folosi și fișierul `preview-tv-now.cmd` prin dublu click.
 
+Pentru a previzualiza numai documentarele, folosește:
+
+```powershell
+npm.cmd run preview-docs
+```
+
+Poți folosi și fișierul `preview-docs-now.cmd` prin dublu click.
+
 ## 4. Prima publicare
 
 După ce previzualizarea arată bine, rulează:
@@ -107,6 +117,14 @@ npm.cmd run post-tv
 ```
 
 Poți folosi și fișierul `post-tv-now.cmd` prin dublu click.
+
+Pentru a publica numai documentarele, rulează:
+
+```powershell
+npm.cmd run post-docs
+```
+
+Poți folosi și fișierul `post-docs-now.cmd` prin dublu click.
 
 ## 5. Pornirea automată
 
@@ -135,15 +153,17 @@ REFRESH_CRON=30 18 * * *
 |---|---|
 | `npm.cmd run preview` | Arată selecția fără publicare |
 | `npm.cmd run preview-tv` | Arată serialele și sezoanele noi fără publicare |
-| `npm.cmd run post-now` | Publică imediat filmele, serialele și sezoanele noi |
+| `npm.cmd run preview-docs` | Arată numai documentarele fără publicare |
+| `npm.cmd run post-now` | Publică imediat filmele, serialele, sezoanele și documentarele noi |
 | `npm.cmd run post-tv` | Publică numai serialele și sezoanele noi |
+| `npm.cmd run post-docs` | Publică numai documentarele noi |
 | `npm.cmd run refresh` | Verifică și actualizează ratingurile și platformele |
 | `npm.cmd start` | Pornește programarea automată |
 | `npm.cmd test` | Rulează testele locale |
 
 ## Cum interpretăm „lansări internaționale”
 
-Versiunea 0.2 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
+Versiunea 0.3.0 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
 
 Botul caută mai mulți candidați decât publică și păstrează numai lungmetrajele care au suficiente informații verificabile. Poate publica mai puțin de 10 titluri dacă săptămâna nu conține suficiente premiere relevante.
 
@@ -160,7 +180,7 @@ RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 
 ## Cum sunt selectate serialele
 
-Versiunea 0.2.2 creează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
+Versiunea 0.3.0 păstrează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
 
 Ambele selecții cer poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă. Pentru un sezon nou, IMDb, Rotten Tomatoes și Metacritic sunt prezentate explicit ca scoruri ale serialului în ansamblu, deoarece OMDb nu garantează scoruri separate pentru fiecare sezon.
 
@@ -178,10 +198,28 @@ REQUIRE_STREAMING_PROVIDER=true
 
 `WATCH_REGION=RO` înseamnă România. Disponibilitatea serviciilor de streaming diferă între țări, iar botul nu presupune că un serial disponibil în Statele Unite este disponibil și în România. Dacă într-o săptămână nu există suficiente seriale cu disponibilitate verificabilă, botul publică mai puține titluri sau nu publică una dintre secțiunile TV. Poți seta `ENABLE_RETURNING_SEASONS=false` dacă vrei să păstrezi numai serialele complet noi.
 
+## Cum sunt selectate documentarele
+
+Versiunea 0.3.0 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
+
+Documentarele selectate nu mai apar în secțiunile generale de filme sau seriale. Pentru docuserii și sezoanele lor, scorurile IMDb, Rotten Tomatoes și Metacritic sunt marcate ca scoruri ale seriei în ansamblu.
+
+```env
+ENABLE_DOCUMENTARIES=true
+MAX_DOCUMENTARIES=5
+DOCUMENTARY_LOOKAHEAD_DAYS=7
+DOCUMENTARY_CANDIDATE_POOL=20
+DOCUMENTARY_MIN_RUNTIME=40
+REQUIRE_DOCUMENTARY_IMDB_ID=false
+INCLUDE_RETURNING_DOCUMENTARY_SEASONS=true
+```
+
+`REQUIRE_DOCUMENTARY_IMDB_ID=false` permite includerea unor documentare foarte noi care nu au încă o pagină IMDb, fără a inventa scoruri. Setează `INCLUDE_RETURNING_DOCUMENTARY_SEASONS=false` dacă vrei numai filme documentare și docuserii complet noi.
+
 ## Fișiere importante
 
 - `.env` — secretele locale; nu se distribuie;
-- `data/state.json` — filmele, serialele și sezoanele deja publicate și mesajele care pot fi actualizate;
+- `data/state.json` — filmele, serialele, sezoanele și documentarele deja publicate și mesajele care pot fi actualizate;
 - `src/index.js` — programarea automată;
 - `src/jobs.js` — publicarea și actualizarea ratingurilor.
 

@@ -1,8 +1,10 @@
-import { TMDbClient } from "./services/tmdb.js";
+import { DOCUMENTARY_GENRE_ID, TMDbClient } from "./services/tmdb.js";
 import { OMDbClient } from "./services/omdb.js";
 import { DiscordWebhookClient } from "./services/discord.js";
 import {
   buildHeader,
+  buildDocumentaryEmbed,
+  buildDocumentariesHeader,
   buildMovieEmbed,
   buildReturningSeasonEmbed,
   buildReturningSeasonsHeader,
@@ -11,7 +13,14 @@ import {
 } from "./format.js";
 import { releaseWindow, yearFromIso } from "./lib/dates.js";
 import { sleep } from "./lib/http.js";
-import { loadState, saveState, seasonStateKey, seriesStateKey, stateKey } from "./state.js";
+import {
+  documentaryStateKey,
+  loadState,
+  saveState,
+  seasonStateKey,
+  seriesStateKey,
+  stateKey
+} from "./state.js";
 
 function clients(config) {
   return {
@@ -56,6 +65,33 @@ export function qualifiesReturningSeasonForSelection(season, config) {
   return true;
 }
 
+export function isDocumentary(item) {
+  return item.genreIds?.includes(DOCUMENTARY_GENRE_ID) ?? false;
+}
+
+export function qualifiesDocumentaryForSelection(item, config) {
+  if (!isDocumentary(item)) return false;
+  if (!item.posterUrl) return false;
+  if (!item.overview || item.overview === "Sinopsisul nu este încă disponibil.") return false;
+  if ((config.requireDocumentaryImdbId ?? false) && !item.imdbId) return false;
+  if ((config.requireStreamingProvider ?? true) && !item.providers?.subscription?.length) return false;
+
+  if (item.documentaryType === "movie") {
+    if (!item.releaseDate) return false;
+    if (item.runtime && item.runtime < (config.documentaryMinRuntime ?? 40)) return false;
+    return true;
+  }
+  if (item.documentaryType === "series") {
+    if (!item.firstAirDate) return false;
+    if (Number.isFinite(item.numberOfSeasons) && item.numberOfSeasons > 1) return false;
+    return true;
+  }
+  if (item.documentaryType === "season") {
+    return Boolean(item.seasonAirDate && Number.isInteger(item.seasonNumber) && item.seasonNumber > 1);
+  }
+  return false;
+}
+
 function parseVotes(value) {
   const parsed = Number.parseInt(String(value ?? "").replace(/[^\d]/g, ""), 10);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -97,6 +133,21 @@ export function returningSeasonEditorialScore(season, ratings = {}) {
     + (season.seasonName ? 2 : 0);
 }
 
+export function documentaryEditorialScore(item, ratings = {}) {
+  const popularity = Math.max(0, item.popularity ?? 0);
+  const votes = parseVotes(ratings.imdbVotes);
+  const platformCount = item.providers?.subscription?.length ?? 0;
+  return platformCount * 20
+    + Math.log1p(popularity) * 12
+    + (item.imdbId ? 12 : 0)
+    + (item.trailerUrl ? 10 : 0)
+    + (item.runtime || item.episodeRuntime ? 4 : 0)
+    + (item.episodeCount ? 3 : 0)
+    + (ratings.imdb ? 16 : 0)
+    + (ratings.rottenTomatoes ? 12 : 0)
+    + Math.log10(votes + 1) * 3;
+}
+
 async function collectMovies(config, { excludeTmdbIds = new Set(), limit = config.maxMovies } = {}) {
   const { tmdb, omdb } = clients(config);
   const window = releaseWindow({ timeZone: config.timezone, days: config.lookaheadDays });
@@ -106,8 +157,10 @@ async function collectMovies(config, { excludeTmdbIds = new Set(), limit = confi
 
   for (const summary of summaries.slice(0, candidatePool)) {
     if (excludeTmdbIds.has(summary.id)) continue;
+    if ((config.enableDocumentaries ?? true) && summary.genre_ids?.includes(DOCUMENTARY_GENRE_ID)) continue;
     try {
       const movie = await tmdb.enrichMovie(summary);
+      if ((config.enableDocumentaries ?? true) && isDocumentary(movie)) continue;
       if (!qualifiesForSelection(movie, config)) continue;
       candidates.push(movie);
       await sleep(75);
@@ -151,8 +204,10 @@ async function collectSeries(config, { excludeTmdbIds = new Set(), limit = confi
 
   for (const summary of summaries.slice(0, candidatePool)) {
     if (excludeTmdbIds.has(summary.id)) continue;
+    if ((config.enableDocumentaries ?? true) && summary.genre_ids?.includes(DOCUMENTARY_GENRE_ID)) continue;
     try {
       const series = await tmdb.enrichSeries(summary, { watchRegion: config.watchRegion ?? "RO" });
+      if ((config.enableDocumentaries ?? true) && isDocumentary(series)) continue;
       if (!qualifiesSeriesForSelection(series, config)) continue;
       candidates.push(series);
       await sleep(75);
@@ -199,12 +254,14 @@ async function collectReturningSeasons(
   const candidatePool = config.returningTvCandidatePool ?? Math.max(limit * 8, 40);
 
   for (const summary of summaries.slice(0, candidatePool)) {
+    if ((config.enableDocumentaries ?? true) && summary.genre_ids?.includes(DOCUMENTARY_GENRE_ID)) continue;
     try {
       const seasons = await tmdb.enrichReturningSeasons(summary, {
         ...window,
         watchRegion: config.watchRegion ?? "RO"
       });
       for (const season of seasons) {
+        if ((config.enableDocumentaries ?? true) && isDocumentary(season)) continue;
         if (excludeSeasonKeys.has(seasonStateKey(season.tmdbId, season.seasonNumber))) continue;
         if (!qualifiesReturningSeasonForSelection(season, config)) continue;
         candidates.push(season);
@@ -239,6 +296,114 @@ async function collectReturningSeasons(
   return { window, returningSeasons: returningSeasons.slice(0, limit) };
 }
 
+function documentaryYear(item) {
+  if (item.documentaryType === "movie") return yearFromIso(item.releaseDate);
+  if (item.documentaryType === "season") return yearFromIso(item.seriesFirstAirDate);
+  return yearFromIso(item.firstAirDate);
+}
+
+function documentaryOmdbType(item) {
+  return item.documentaryType === "movie" ? "movie" : "series";
+}
+
+async function collectDocumentaries(config, {
+  excludeDocumentaryKeys = new Set(),
+  excludeMovieIds = new Set(),
+  excludeSeriesIds = new Set(),
+  excludeSeasonKeys = new Set(),
+  limit = config.maxDocumentaries ?? 5
+} = {}) {
+  const { tmdb, omdb } = clients(config);
+  const window = releaseWindow({
+    timeZone: config.timezone,
+    days: config.documentaryLookaheadDays ?? config.lookaheadDays ?? 7
+  });
+  const discoveryOptions = {
+    ...window,
+    watchRegion: config.watchRegion ?? "RO",
+    requireStreamingProvider: config.requireStreamingProvider ?? true
+  };
+  const [movieSummaries, seriesSummaries, returningSummaries] = await Promise.all([
+    tmdb.discoverDocumentaryMovies(discoveryOptions),
+    tmdb.discoverNewSeries({ ...discoveryOptions, genreId: DOCUMENTARY_GENRE_ID }),
+    (config.includeReturningDocumentarySeasons ?? true)
+      ? tmdb.discoverReturningSeries({ ...discoveryOptions, genreId: DOCUMENTARY_GENRE_ID })
+      : Promise.resolve([])
+  ]);
+  const candidates = [];
+  const candidatePool = config.documentaryCandidatePool ?? Math.max(limit * 4, 20);
+
+  for (const summary of movieSummaries.slice(0, candidatePool)) {
+    const key = documentaryStateKey("movie", summary.id);
+    if (excludeDocumentaryKeys.has(key) || excludeMovieIds.has(summary.id)) continue;
+    try {
+      const item = await tmdb.enrichDocumentaryMovie(summary, { watchRegion: config.watchRegion ?? "RO" });
+      if (!qualifiesDocumentaryForSelection(item, config)) continue;
+      candidates.push(item);
+      await sleep(75);
+    } catch (error) {
+      console.warn(`[colectare documentar] Filmul TMDb ${summary.id} a fost omis: ${error.message}`);
+    }
+  }
+
+  for (const summary of seriesSummaries.slice(0, candidatePool)) {
+    const key = documentaryStateKey("series", summary.id);
+    if (excludeDocumentaryKeys.has(key) || excludeSeriesIds.has(summary.id)) continue;
+    try {
+      const series = await tmdb.enrichSeries(summary, { watchRegion: config.watchRegion ?? "RO" });
+      const item = { ...series, documentaryType: "series" };
+      if (!qualifiesDocumentaryForSelection(item, config)) continue;
+      candidates.push(item);
+      await sleep(75);
+    } catch (error) {
+      console.warn(`[colectare documentar] Docuseria TMDb ${summary.id} a fost omisă: ${error.message}`);
+    }
+  }
+
+  for (const summary of returningSummaries.slice(0, candidatePool)) {
+    try {
+      const seasons = await tmdb.enrichReturningSeasons(summary, {
+        ...window,
+        watchRegion: config.watchRegion ?? "RO"
+      });
+      for (const season of seasons) {
+        const key = documentaryStateKey("season", season.tmdbId, season.seasonNumber);
+        if (excludeDocumentaryKeys.has(key)) continue;
+        if (excludeSeasonKeys.has(seasonStateKey(season.tmdbId, season.seasonNumber))) continue;
+        const item = { ...season, documentaryType: "season" };
+        if (!qualifiesDocumentaryForSelection(item, config)) continue;
+        candidates.push(item);
+      }
+      await sleep(75);
+    } catch (error) {
+      console.warn(`[colectare documentar] Sezoanele docuseriei TMDb ${summary.id} au fost omise: ${error.message}`);
+    }
+  }
+
+  const documentaries = [];
+  for (const item of candidates) {
+    try {
+      const ratings = await omdb.getRatings({
+        imdbId: item.imdbId,
+        title: item.originalTitle || item.title,
+        year: documentaryYear(item),
+        type: documentaryOmdbType(item)
+      });
+      documentaries.push({
+        documentary: item,
+        ratings,
+        editorialScore: documentaryEditorialScore(item, ratings)
+      });
+      await sleep(150);
+    } catch (error) {
+      console.warn(`[rating documentar] ${item.title} a fost omis: ${error.message}`);
+    }
+  }
+
+  documentaries.sort((a, b) => b.editorialScore - a.editorialScore);
+  return { window, documentaries: documentaries.slice(0, limit) };
+}
+
 function printSeriesPreview(result, config) {
   console.log(`\n${buildSeriesHeader(result.window, { watchRegion: config.watchRegion ?? "RO" })}`);
   for (const { series, ratings } of result.series) {
@@ -261,6 +426,30 @@ function printReturningSeasonsPreview(result, config) {
   }
 }
 
+function documentaryTypeLabel(item) {
+  if (item.documentaryType === "movie") return "Film documentar";
+  if (item.documentaryType === "season") return `Sezon documentar ${item.seasonNumber}`;
+  return item.seriesType === "Miniseries" ? "Miniserie documentară" : "Serie documentară";
+}
+
+function documentaryPremiereDate(item) {
+  if (item.documentaryType === "movie") return item.releaseDate;
+  if (item.documentaryType === "season") return item.seasonAirDate;
+  return item.firstAirDate;
+}
+
+function printDocumentariesPreview(result, config) {
+  console.log(`\n${buildDocumentariesHeader(result.window, { watchRegion: config.watchRegion ?? "RO" })}`);
+  for (const { documentary, ratings } of result.documentaries) {
+    console.log(`\n${documentary.title} — ${documentaryTypeLabel(documentary)} (${documentaryPremiereDate(documentary)})`);
+    console.log(`Platforme: ${documentary.providers.subscription.join(", ")}`);
+    const ratingScope = documentary.documentaryType === "movie" ? "documentar" : "serie";
+    console.log(`IMDb (${ratingScope}): ${ratings.imdb ?? "N/A"} | Rotten Tomatoes (${ratingScope}): ${ratings.rottenTomatoes ?? "N/A"} | Metacritic (${ratingScope}): ${ratings.metacritic ?? "N/A"}`);
+    console.log(`Trailer: ${documentary.trailerUrl ? "da" : "nu"}`);
+    console.log(documentary.tmdbUrl);
+  }
+}
+
 export async function previewSeries(config) {
   const result = await collectSeries(config);
   printSeriesPreview(result, config);
@@ -275,6 +464,12 @@ export async function previewSeries(config) {
     ...result,
     returningSeasons: returningResult.returningSeasons
   };
+}
+
+export async function previewDocumentaries(config) {
+  const result = await collectDocumentaries(config);
+  printDocumentariesPreview(result, config);
+  return result;
 }
 
 export async function preview(config) {
@@ -292,11 +487,18 @@ export async function preview(config) {
     seriesResult = await previewSeries(config);
   }
 
+  let documentaryResult = { window: movieResult.window, documentaries: [] };
+  if (config.enableDocumentaries ?? true) {
+    documentaryResult = await previewDocumentaries(config);
+  }
+
   return {
     ...movieResult,
     seriesWindow: seriesResult.window,
     series: seriesResult.series,
-    returningSeasons: seriesResult.returningSeasons ?? []
+    returningSeasons: seriesResult.returningSeasons ?? [],
+    documentaryWindow: documentaryResult.window,
+    documentaries: documentaryResult.documentaries
   };
 }
 
@@ -368,6 +570,55 @@ async function publishSeriesSelection(config, discord, state) {
   return { publishedSeries, publishedSeasons };
 }
 
+async function publishDocumentarySelection(config, discord, state) {
+  if (!(config.enableDocumentaries ?? true)) return 0;
+  const excludeDocumentaryKeys = new Set(Object.keys(state.postedDocumentaries));
+  const excludeMovieIds = new Set(Object.values(state.posted).map((entry) => entry.tmdbId));
+  const excludeSeriesIds = new Set(Object.values(state.postedSeries).map((entry) => entry.tmdbId));
+  const excludeSeasonKeys = new Set(
+    Object.values(state.postedSeasons).map((entry) => seasonStateKey(entry.tmdbId, entry.seasonNumber))
+  );
+  const result = await collectDocumentaries(config, {
+    excludeDocumentaryKeys,
+    excludeMovieIds,
+    excludeSeriesIds,
+    excludeSeasonKeys
+  });
+  if (result.documentaries.length) {
+    await discord.sendText(buildDocumentariesHeader(result.window, { watchRegion: config.watchRegion ?? "RO" }));
+  }
+
+  let publishedDocumentaries = 0;
+  for (const { documentary, ratings } of result.documentaries) {
+    try {
+      const now = new Date();
+      const message = await discord.sendEmbed(buildDocumentaryEmbed(documentary, ratings, { updatedAt: now }));
+      const key = documentaryStateKey(
+        documentary.documentaryType,
+        documentary.tmdbId,
+        documentary.seasonNumber
+      );
+      state.postedDocumentaries[key] = {
+        tmdbId: documentary.tmdbId,
+        imdbId: documentary.imdbId,
+        documentaryType: documentary.documentaryType,
+        seasonNumber: documentary.seasonNumber ?? null,
+        messageId: message.id,
+        postedAt: now.toISOString(),
+        lastCheckedAt: now.toISOString(),
+        ratings,
+        documentary
+      };
+      await saveState(config.stateFile, state);
+      publishedDocumentaries += 1;
+      await sleep(1100);
+    } catch (error) {
+      console.error(`[publicare documentar] ${documentary.title}: ${error.message}`);
+    }
+  }
+  return publishedDocumentaries;
+}
+
 export async function publishWeekly(config) {
   const { discord } = clients(config);
   const state = await loadState(config.stateFile);
@@ -399,17 +650,19 @@ export async function publishWeekly(config) {
   }
 
   const { publishedSeries, publishedSeasons } = await publishSeriesSelection(config, discord, state);
+  const publishedDocumentaries = await publishDocumentarySelection(config, discord, state);
 
-  if (!publishedMovies && !publishedSeries && !publishedSeasons) {
-    console.log("Nu există filme, seriale sau sezoane noi de publicat în această fereastră.");
+  if (!publishedMovies && !publishedSeries && !publishedSeasons && !publishedDocumentaries) {
+    console.log("Nu există filme, seriale, sezoane sau documentare noi de publicat în această fereastră.");
   } else {
-    console.log(`Au fost publicate ${publishedMovies} filme, ${publishedSeries} seriale noi și ${publishedSeasons} sezoane noi.`);
+    console.log(`Au fost publicate ${publishedMovies} filme, ${publishedSeries} seriale noi, ${publishedSeasons} sezoane noi și ${publishedDocumentaries} documentare.`);
   }
   return {
-    published: publishedMovies + publishedSeries + publishedSeasons,
+    published: publishedMovies + publishedSeries + publishedSeasons + publishedDocumentaries,
     publishedMovies,
     publishedSeries,
-    publishedSeasons
+    publishedSeasons,
+    publishedDocumentaries
   };
 }
 
@@ -425,6 +678,14 @@ export async function publishWeeklySeries(config) {
   };
 }
 
+export async function publishWeeklyDocumentaries(config) {
+  const { discord } = clients(config);
+  const state = await loadState(config.stateFile);
+  const publishedDocumentaries = await publishDocumentarySelection(config, discord, state);
+  console.log(`Au fost publicate ${publishedDocumentaries} documentare.`);
+  return { published: publishedDocumentaries, publishedDocumentaries };
+}
+
 export async function refreshRatings(config) {
   const { tmdb, omdb, discord } = clients(config);
   const state = await loadState(config.stateFile);
@@ -432,6 +693,7 @@ export async function refreshRatings(config) {
   let updatedMovies = 0;
   let updatedSeries = 0;
   let updatedSeasons = 0;
+  let updatedDocumentaries = 0;
 
   for (const entry of Object.values(state.posted)) {
     if (!entry.messageId || new Date(entry.postedAt).getTime() < cutoff) continue;
@@ -513,8 +775,40 @@ export async function refreshRatings(config) {
     }
   }
 
+  for (const entry of Object.values(state.postedDocumentaries)) {
+    if (!entry.messageId || new Date(entry.postedAt).getTime() < cutoff) continue;
+    try {
+      const item = entry.documentary;
+      const [ratings, providers] = await Promise.all([
+        omdb.getRatings({
+          imdbId: item.imdbId,
+          title: item.originalTitle || item.title,
+          year: documentaryYear(item),
+          type: documentaryOmdbType(item)
+        }),
+        item.documentaryType === "movie"
+          ? tmdb.getMovieAvailability(item.tmdbId, config.watchRegion ?? item.watchRegion ?? "RO")
+          : tmdb.getSeriesAvailability(item.tmdbId, config.watchRegion ?? item.watchRegion ?? "RO")
+      ]);
+      const ratingsChanged = JSON.stringify(ratings) !== JSON.stringify(entry.ratings);
+      const providersChanged = JSON.stringify(providers) !== JSON.stringify(item.providers);
+      const now = new Date();
+      if (ratingsChanged || providersChanged) {
+        item.providers = providers;
+        item.watchRegion = providers.region;
+        await discord.editEmbed(entry.messageId, buildDocumentaryEmbed(item, ratings, { updatedAt: now }));
+        entry.ratings = ratings;
+        updatedDocumentaries += 1;
+        await sleep(1100);
+      }
+      entry.lastCheckedAt = now.toISOString();
+    } catch (error) {
+      console.warn(`[actualizare documentar] ${entry.documentary?.title ?? entry.tmdbId}: ${error.message}`);
+    }
+  }
+
   await saveState(config.stateFile, state);
-  const updated = updatedMovies + updatedSeries + updatedSeasons;
-  console.log(`Au fost actualizate ${updatedMovies} filme, ${updatedSeries} seriale noi și ${updatedSeasons} sezoane noi.`);
-  return { updated, updatedMovies, updatedSeries, updatedSeasons };
+  const updated = updatedMovies + updatedSeries + updatedSeasons + updatedDocumentaries;
+  console.log(`Au fost actualizate ${updatedMovies} filme, ${updatedSeries} seriale noi, ${updatedSeasons} sezoane noi și ${updatedDocumentaries} documentare.`);
+  return { updated, updatedMovies, updatedSeries, updatedSeasons, updatedDocumentaries };
 }
