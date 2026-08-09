@@ -33,6 +33,9 @@ ENABLE_TV=true
 MAX_SERIES=5
 TV_LOOKAHEAD_DAYS=7
 TV_CANDIDATE_POOL=20
+ENABLE_RETURNING_SEASONS=true
+MAX_RETURNING_SEASONS=5
+RETURNING_TV_CANDIDATE_POOL=40
 WATCH_REGION=RO
 REQUIRE_STREAMING_PROVIDER=true
 STATE_FILE=/app/data/state.json
@@ -54,7 +57,7 @@ The matching variable must remain:
 STATE_FILE=/app/data/state.json
 ```
 
-Without a persistent volume, a deployment can erase the publication history and allow previously posted films or series to be selected again. Version 0.2.1 upgrades the existing state file automatically and preserves previously published films.
+Without a persistent volume, a deployment can erase the publication history and allow previously posted films, series, or seasons to be selected again. Version 0.2.2 upgrades the existing state file automatically and preserves previously published films and series.
 
 ## 4. Verify the deployment
 

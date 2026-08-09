@@ -1,9 +1,9 @@
 {
   "name": "le-projectionniste",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
-  "description": "Editorial Discord automation for curated international film and streaming-series premieres, powered by TMDb and OMDb.",
+  "description": "Editorial Discord automation for curated international films, new streaming series, and returning-season premieres, powered by TMDb and OMDb.",
   "engines": {
     "node": ">=20.0.0"
   },

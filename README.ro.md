@@ -1,8 +1,8 @@
-# Le Projectionniste v0.2.1 — Television Edition
+# Le Projectionniste v0.2.2 — New Seasons Edition
 
 [English documentation](README.md)
 
-**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale și serialele complet noi disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
+**Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi și noile sezoane ale serialelor existente disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
 
 ## Ce face
 
@@ -15,12 +15,14 @@
 - afișează posterul, sinopsisul, data lansării, durata, genurile și trailerul;
 - afișează IMDb, Rotten Tomatoes și Metacritic atunci când există;
 - publică separat maximum 5 seriale complet noi, aflate la primul sezon;
+- publică separat maximum 5 premiere de sezon pentru seriale existente, începând cu sezonul 2;
 - păstrează numai serialele cu o platformă de abonament confirmată în regiunea configurată;
 - afișează platformele disponibile în România și atribuie informația către JustWatch;
+- marchează scorurile din cardurile sezoanelor ca scoruri generale ale serialului, nu ale sezonului;
 - scrie „Încă neevaluat” în loc să inventeze un scor;
 - verifică zilnic, timp de 14 zile, dacă au apărut ratinguri sau platforme noi;
 - editează mesajele existente când scorurile se schimbă;
-- păstrează o evidență locală pentru a nu publica același film sau serial de două ori.
+- păstrează o evidență locală pentru a nu publica de două ori același film, serial sau sezon.
 
 ## O precizare despre Rotten Tomatoes
 
@@ -98,7 +100,7 @@ npm.cmd run post-now
 
 Poți folosi și fișierul `post-now.cmd` prin dublu click.
 
-Pentru a publica numai serialele noi, fără a publica filme, rulează:
+Pentru a publica numai serialele și sezoanele noi, fără a publica filme, rulează:
 
 ```powershell
 npm.cmd run post-tv
@@ -132,9 +134,9 @@ REFRESH_CRON=30 18 * * *
 | Comandă | Efect |
 |---|---|
 | `npm.cmd run preview` | Arată selecția fără publicare |
-| `npm.cmd run preview-tv` | Arată numai serialele fără publicare |
-| `npm.cmd run post-now` | Publică imediat filmele și serialele noi |
-| `npm.cmd run post-tv` | Publică numai serialele noi |
+| `npm.cmd run preview-tv` | Arată serialele și sezoanele noi fără publicare |
+| `npm.cmd run post-now` | Publică imediat filmele, serialele și sezoanele noi |
+| `npm.cmd run post-tv` | Publică numai serialele și sezoanele noi |
 | `npm.cmd run refresh` | Verifică și actualizează ratingurile și platformele |
 | `npm.cmd start` | Pornește programarea automată |
 | `npm.cmd test` | Rulează testele locale |
@@ -158,23 +160,28 @@ RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 
 ## Cum sunt selectate serialele
 
-Versiunea 0.2.1 caută seriale a căror primă difuzare este programată în următoarele șapte zile. Sunt acceptate numai producțiile complet noi, aflate la primul sezon, care au poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă.
+Versiunea 0.2.2 creează două selecții TV distincte. Prima caută producții complet noi, aflate la primul sezon. A doua caută seriale existente pentru care sezonul 2 sau un sezon ulterior începe în următoarele șapte zile. Un serial care difuzează doar un episod obișnuit dintr-un sezon deja început nu este considerat premieră de sezon.
+
+Ambele selecții cer poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă. Pentru un sezon nou, IMDb, Rotten Tomatoes și Metacritic sunt prezentate explicit ca scoruri ale serialului în ansamblu, deoarece OMDb nu garantează scoruri separate pentru fiecare sezon.
 
 ```env
 ENABLE_TV=true
 MAX_SERIES=5
 TV_LOOKAHEAD_DAYS=7
 TV_CANDIDATE_POOL=20
+ENABLE_RETURNING_SEASONS=true
+MAX_RETURNING_SEASONS=5
+RETURNING_TV_CANDIDATE_POOL=40
 WATCH_REGION=RO
 REQUIRE_STREAMING_PROVIDER=true
 ```
 
-`WATCH_REGION=RO` înseamnă România. Disponibilitatea serviciilor de streaming diferă între țări, iar botul nu presupune că un serial disponibil în Statele Unite este disponibil și în România. Dacă într-o săptămână nu există suficiente seriale cu disponibilitate verificabilă, botul publică mai puțin de cinci sau nu publică secțiunea TV.
+`WATCH_REGION=RO` înseamnă România. Disponibilitatea serviciilor de streaming diferă între țări, iar botul nu presupune că un serial disponibil în Statele Unite este disponibil și în România. Dacă într-o săptămână nu există suficiente seriale cu disponibilitate verificabilă, botul publică mai puține titluri sau nu publică una dintre secțiunile TV. Poți seta `ENABLE_RETURNING_SEASONS=false` dacă vrei să păstrezi numai serialele complet noi.
 
 ## Fișiere importante
 
 - `.env` — secretele locale; nu se distribuie;
-- `data/state.json` — filmele și serialele deja publicate și mesajele care pot fi actualizate;
+- `data/state.json` — filmele, serialele și sezoanele deja publicate și mesajele care pot fi actualizate;
 - `src/index.js` — programarea automată;
 - `src/jobs.js` — publicarea și actualizarea ratingurilor.
 

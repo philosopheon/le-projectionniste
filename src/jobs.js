@@ -1,10 +1,17 @@
 import { TMDbClient } from "./services/tmdb.js";
 import { OMDbClient } from "./services/omdb.js";
 import { DiscordWebhookClient } from "./services/discord.js";
-import { buildHeader, buildMovieEmbed, buildSeriesEmbed, buildSeriesHeader } from "./format.js";
+import {
+  buildHeader,
+  buildMovieEmbed,
+  buildReturningSeasonEmbed,
+  buildReturningSeasonsHeader,
+  buildSeriesEmbed,
+  buildSeriesHeader
+} from "./format.js";
 import { releaseWindow, yearFromIso } from "./lib/dates.js";
 import { sleep } from "./lib/http.js";
-import { loadState, saveState, seriesStateKey, stateKey } from "./state.js";
+import { loadState, saveState, seasonStateKey, seriesStateKey, stateKey } from "./state.js";
 
 function clients(config) {
   return {
@@ -41,6 +48,14 @@ export function qualifiesSeriesForSelection(series, config) {
   return true;
 }
 
+export function qualifiesReturningSeasonForSelection(season, config) {
+  if (!season.posterUrl) return false;
+  if (!season.overview || season.overview === "Sinopsisul nu este încă disponibil.") return false;
+  if (!season.seasonAirDate || !Number.isInteger(season.seasonNumber) || season.seasonNumber <= 1) return false;
+  if ((config.requireStreamingProvider ?? true) && !season.providers?.subscription?.length) return false;
+  return true;
+}
+
 function parseVotes(value) {
   const parsed = Number.parseInt(String(value ?? "").replace(/[^\d]/g, ""), 10);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -74,6 +89,12 @@ export function seriesEditorialScore(series, ratings = {}) {
     + (ratings.imdb ? 16 : 0)
     + (ratings.rottenTomatoes ? 12 : 0)
     + Math.log10(votes + 1) * 3;
+}
+
+export function returningSeasonEditorialScore(season, ratings = {}) {
+  return seriesEditorialScore(season, ratings)
+    + (season.episodeCount ? 4 : 0)
+    + (season.seasonName ? 2 : 0);
 }
 
 async function collectMovies(config, { excludeTmdbIds = new Set(), limit = config.maxMovies } = {}) {
@@ -160,6 +181,64 @@ async function collectSeries(config, { excludeTmdbIds = new Set(), limit = confi
   return { window, series: series.slice(0, limit) };
 }
 
+async function collectReturningSeasons(
+  config,
+  { excludeSeasonKeys = new Set(), limit = config.maxReturningSeasons ?? 5 } = {}
+) {
+  const { tmdb, omdb } = clients(config);
+  const window = releaseWindow({
+    timeZone: config.timezone,
+    days: config.tvLookaheadDays ?? config.lookaheadDays ?? 7
+  });
+  const summaries = await tmdb.discoverReturningSeries({
+    ...window,
+    watchRegion: config.watchRegion ?? "RO",
+    requireStreamingProvider: config.requireStreamingProvider ?? true
+  });
+  const candidates = [];
+  const candidatePool = config.returningTvCandidatePool ?? Math.max(limit * 8, 40);
+
+  for (const summary of summaries.slice(0, candidatePool)) {
+    try {
+      const seasons = await tmdb.enrichReturningSeasons(summary, {
+        ...window,
+        watchRegion: config.watchRegion ?? "RO"
+      });
+      for (const season of seasons) {
+        if (excludeSeasonKeys.has(seasonStateKey(season.tmdbId, season.seasonNumber))) continue;
+        if (!qualifiesReturningSeasonForSelection(season, config)) continue;
+        candidates.push(season);
+      }
+      await sleep(75);
+    } catch (error) {
+      console.warn(`[colectare sezoane] Serialul TMDb ${summary.id} a fost omis: ${error.message}`);
+    }
+  }
+
+  const returningSeasons = [];
+  for (const season of candidates) {
+    try {
+      const ratings = await omdb.getRatings({
+        imdbId: season.imdbId,
+        title: season.originalTitle || season.title,
+        year: yearFromIso(season.seriesFirstAirDate),
+        type: "series"
+      });
+      returningSeasons.push({
+        season,
+        ratings,
+        editorialScore: returningSeasonEditorialScore(season, ratings)
+      });
+      await sleep(150);
+    } catch (error) {
+      console.warn(`[rating sezoane] ${season.title}, sezonul ${season.seasonNumber}, a fost omis: ${error.message}`);
+    }
+  }
+
+  returningSeasons.sort((a, b) => b.editorialScore - a.editorialScore);
+  return { window, returningSeasons: returningSeasons.slice(0, limit) };
+}
+
 function printSeriesPreview(result, config) {
   console.log(`\n${buildSeriesHeader(result.window, { watchRegion: config.watchRegion ?? "RO" })}`);
   for (const { series, ratings } of result.series) {
@@ -171,10 +250,31 @@ function printSeriesPreview(result, config) {
   }
 }
 
+function printReturningSeasonsPreview(result, config) {
+  console.log(`\n${buildReturningSeasonsHeader(result.window, { watchRegion: config.watchRegion ?? "RO" })}`);
+  for (const { season, ratings } of result.returningSeasons) {
+    console.log(`\n${season.title} — Sezonul ${season.seasonNumber} (${season.seasonAirDate})`);
+    console.log(`Platforme: ${season.providers.subscription.join(", ")}`);
+    console.log(`IMDb (serial): ${ratings.imdb ?? "N/A"} | Rotten Tomatoes (serial): ${ratings.rottenTomatoes ?? "N/A"} | Metacritic (serial): ${ratings.metacritic ?? "N/A"}`);
+    console.log(`Episoade: ${season.episodeCount ?? "neanunțate"} | Trailer: ${season.trailerUrl ? "da" : "nu"}`);
+    console.log(season.tmdbUrl);
+  }
+}
+
 export async function previewSeries(config) {
   const result = await collectSeries(config);
   printSeriesPreview(result, config);
-  return result;
+
+  let returningResult = { window: result.window, returningSeasons: [] };
+  if (config.enableReturningSeasons ?? true) {
+    returningResult = await collectReturningSeasons(config);
+    printReturningSeasonsPreview(returningResult, config);
+  }
+
+  return {
+    ...result,
+    returningSeasons: returningResult.returningSeasons
+  };
 }
 
 export async function preview(config) {
@@ -195,12 +295,13 @@ export async function preview(config) {
   return {
     ...movieResult,
     seriesWindow: seriesResult.window,
-    series: seriesResult.series
+    series: seriesResult.series,
+    returningSeasons: seriesResult.returningSeasons ?? []
   };
 }
 
 async function publishSeriesSelection(config, discord, state) {
-  if (!(config.enableTv ?? true)) return 0;
+  if (!(config.enableTv ?? true)) return { publishedSeries: 0, publishedSeasons: 0 };
   const alreadyPostedSeries = new Set(Object.values(state.postedSeries).map((entry) => entry.tmdbId));
   const seriesResult = await collectSeries(config, { excludeTmdbIds: alreadyPostedSeries });
   if (seriesResult.series.length) {
@@ -228,7 +329,43 @@ async function publishSeriesSelection(config, discord, state) {
       console.error(`[publicare TV] ${series.title}: ${error.message}`);
     }
   }
-  return publishedSeries;
+
+  let publishedSeasons = 0;
+  if (config.enableReturningSeasons ?? true) {
+    const alreadyPostedSeasons = new Set(
+      Object.values(state.postedSeasons).map((entry) => seasonStateKey(entry.tmdbId, entry.seasonNumber))
+    );
+    const returningResult = await collectReturningSeasons(config, { excludeSeasonKeys: alreadyPostedSeasons });
+    if (returningResult.returningSeasons.length) {
+      await discord.sendText(buildReturningSeasonsHeader(returningResult.window, {
+        watchRegion: config.watchRegion ?? "RO"
+      }));
+    }
+
+    for (const { season, ratings } of returningResult.returningSeasons) {
+      try {
+        const now = new Date();
+        const message = await discord.sendEmbed(buildReturningSeasonEmbed(season, ratings, { updatedAt: now }));
+        state.postedSeasons[seasonStateKey(season.tmdbId, season.seasonNumber)] = {
+          tmdbId: season.tmdbId,
+          imdbId: season.imdbId,
+          seasonNumber: season.seasonNumber,
+          messageId: message.id,
+          postedAt: now.toISOString(),
+          lastCheckedAt: now.toISOString(),
+          ratings,
+          season
+        };
+        await saveState(config.stateFile, state);
+        publishedSeasons += 1;
+        await sleep(1100);
+      } catch (error) {
+        console.error(`[publicare sezon] ${season.title}, sezonul ${season.seasonNumber}: ${error.message}`);
+      }
+    }
+  }
+
+  return { publishedSeries, publishedSeasons };
 }
 
 export async function publishWeekly(config) {
@@ -261,26 +398,31 @@ export async function publishWeekly(config) {
     }
   }
 
-  const publishedSeries = await publishSeriesSelection(config, discord, state);
+  const { publishedSeries, publishedSeasons } = await publishSeriesSelection(config, discord, state);
 
-  if (!publishedMovies && !publishedSeries) {
-    console.log("Nu există filme sau seriale noi de publicat în această fereastră.");
+  if (!publishedMovies && !publishedSeries && !publishedSeasons) {
+    console.log("Nu există filme, seriale sau sezoane noi de publicat în această fereastră.");
   } else {
-    console.log(`Au fost publicate ${publishedMovies} filme și ${publishedSeries} seriale.`);
+    console.log(`Au fost publicate ${publishedMovies} filme, ${publishedSeries} seriale noi și ${publishedSeasons} sezoane noi.`);
   }
   return {
-    published: publishedMovies + publishedSeries,
+    published: publishedMovies + publishedSeries + publishedSeasons,
     publishedMovies,
-    publishedSeries
+    publishedSeries,
+    publishedSeasons
   };
 }
 
 export async function publishWeeklySeries(config) {
   const { discord } = clients(config);
   const state = await loadState(config.stateFile);
-  const publishedSeries = await publishSeriesSelection(config, discord, state);
-  console.log(`Au fost publicate ${publishedSeries} seriale.`);
-  return { published: publishedSeries, publishedSeries };
+  const { publishedSeries, publishedSeasons } = await publishSeriesSelection(config, discord, state);
+  console.log(`Au fost publicate ${publishedSeries} seriale noi și ${publishedSeasons} sezoane noi.`);
+  return {
+    published: publishedSeries + publishedSeasons,
+    publishedSeries,
+    publishedSeasons
+  };
 }
 
 export async function refreshRatings(config) {
@@ -289,6 +431,7 @@ export async function refreshRatings(config) {
   const cutoff = Date.now() - config.ratingRefreshDays * 24 * 60 * 60 * 1000;
   let updatedMovies = 0;
   let updatedSeries = 0;
+  let updatedSeasons = 0;
 
   for (const entry of Object.values(state.posted)) {
     if (!entry.messageId || new Date(entry.postedAt).getTime() < cutoff) continue;
@@ -341,8 +484,37 @@ export async function refreshRatings(config) {
     }
   }
 
+  for (const entry of Object.values(state.postedSeasons)) {
+    if (!entry.messageId || new Date(entry.postedAt).getTime() < cutoff) continue;
+    try {
+      const [ratings, providers] = await Promise.all([
+        omdb.getRatings({
+          imdbId: entry.season.imdbId,
+          title: entry.season.originalTitle || entry.season.title,
+          year: yearFromIso(entry.season.seriesFirstAirDate),
+          type: "series"
+        }),
+        tmdb.getSeriesAvailability(entry.season.tmdbId, config.watchRegion ?? entry.season.watchRegion ?? "RO")
+      ]);
+      const ratingsChanged = JSON.stringify(ratings) !== JSON.stringify(entry.ratings);
+      const providersChanged = JSON.stringify(providers) !== JSON.stringify(entry.season.providers);
+      const now = new Date();
+      if (ratingsChanged || providersChanged) {
+        entry.season.providers = providers;
+        entry.season.watchRegion = providers.region;
+        await discord.editEmbed(entry.messageId, buildReturningSeasonEmbed(entry.season, ratings, { updatedAt: now }));
+        entry.ratings = ratings;
+        updatedSeasons += 1;
+        await sleep(1100);
+      }
+      entry.lastCheckedAt = now.toISOString();
+    } catch (error) {
+      console.warn(`[actualizare sezon] ${entry.season?.title ?? entry.tmdbId}: ${error.message}`);
+    }
+  }
+
   await saveState(config.stateFile, state);
-  const updated = updatedMovies + updatedSeries;
-  console.log(`Au fost actualizate ${updatedMovies} filme și ${updatedSeries} seriale.`);
-  return { updated, updatedMovies, updatedSeries };
+  const updated = updatedMovies + updatedSeries + updatedSeasons;
+  console.log(`Au fost actualizate ${updatedMovies} filme, ${updatedSeries} seriale noi și ${updatedSeasons} sezoane noi.`);
+  return { updated, updatedMovies, updatedSeries, updatedSeasons };
 }
