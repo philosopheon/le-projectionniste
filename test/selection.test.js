@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  documentaryEditorialScore,
   editorialScore,
+  isDocumentary,
+  qualifiesDocumentaryForSelection,
   qualifiesForSelection,
   qualifiesReturningSeasonForSelection,
   qualifiesSeriesForSelection,
@@ -95,6 +98,58 @@ test("clasamentul sezoanelor favorizează metadatele și scorurile disponibile",
     imdb: "8.5",
     imdbVotes: "80,000",
     rottenTomatoes: "96%"
+  });
+  assert.ok(strong > basic);
+});
+
+const completeDocumentary = {
+  ...completeMovie,
+  documentaryType: "movie",
+  releaseDate: "2026-08-14",
+  genreIds: [99],
+  genres: ["Documentar"],
+  providers: { subscription: ["Netflix"] }
+};
+
+test("filtrul documentarelor cere genul 99, metadate și streaming regional", () => {
+  const documentaryConfig = {
+    requireStreamingProvider: true,
+    requireDocumentaryImdbId: false,
+    documentaryMinRuntime: 40
+  };
+  assert.equal(isDocumentary(completeDocumentary), true);
+  assert.equal(qualifiesDocumentaryForSelection(completeDocumentary, documentaryConfig), true);
+  assert.equal(qualifiesDocumentaryForSelection({ ...completeDocumentary, genreIds: [18] }, documentaryConfig), false);
+  assert.equal(qualifiesDocumentaryForSelection({ ...completeDocumentary, runtime: 25 }, documentaryConfig), false);
+  assert.equal(qualifiesDocumentaryForSelection({ ...completeDocumentary, providers: { subscription: [] } }, documentaryConfig), false);
+});
+
+test("filtrul documentarelor acceptă docuserii noi și sezoane documentare 2+", () => {
+  const documentaryConfig = { requireStreamingProvider: true };
+  const docuseries = {
+    ...completeSeries,
+    documentaryType: "series",
+    genreIds: [99]
+  };
+  const documentarySeason = {
+    ...completeSeason,
+    documentaryType: "season",
+    genreIds: [99]
+  };
+  assert.equal(qualifiesDocumentaryForSelection(docuseries, documentaryConfig), true);
+  assert.equal(qualifiesDocumentaryForSelection(documentarySeason, documentaryConfig), true);
+  assert.equal(qualifiesDocumentaryForSelection({ ...documentarySeason, seasonNumber: 1 }, documentaryConfig), false);
+});
+
+test("clasamentul documentarelor favorizează platformele și scorurile disponibile", () => {
+  const basic = documentaryEditorialScore(completeDocumentary, {});
+  const strong = documentaryEditorialScore({
+    ...completeDocumentary,
+    providers: { subscription: ["Netflix", "Max"] }
+  }, {
+    imdb: "8.3",
+    imdbVotes: "30,000",
+    rottenTomatoes: "97%"
   });
   assert.ok(strong > basic);
 });

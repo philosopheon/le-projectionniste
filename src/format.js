@@ -206,3 +206,100 @@ export function buildReturningSeasonEmbed(season, ratings, { updatedAt = new Dat
     timestamp: updatedAt.toISOString()
   };
 }
+
+function documentaryTypeLabel(item) {
+  if (item.documentaryType === "movie") return "Film documentar";
+  if (item.documentaryType === "season") return `Sezonul ${item.seasonNumber} al unei serii documentare`;
+  return String(item.seriesType).toLowerCase() === "miniseries"
+    ? "Miniserie documentară"
+    : "Serie documentară";
+}
+
+function documentaryDate(item) {
+  if (item.documentaryType === "movie") return item.releaseDate;
+  if (item.documentaryType === "season") return item.seasonAirDate;
+  return item.firstAirDate;
+}
+
+export function buildDocumentariesHeader({ startDate, endDate }, { watchRegion = "RO" } = {}) {
+  return [
+    "## 🎥 Documentarele noi ale săptămânii",
+    `**${formatRomanianDate(startDate)} — ${formatRomanianDate(endDate)}**`,
+    `Filme documentare, docuserii și sezoane documentare noi disponibile prin abonament în **${regionName(watchRegion)}**.`,
+    "Selecție realizată de **Le Projectionniste** pentru societatea de film **Le Cinephiles**.",
+    "Date: **TMDb** • Disponibilitate: **JustWatch** • Scoruri: **OMDb**"
+  ].join("\n");
+}
+
+export function buildDocumentaryEmbed(item, ratings, { updatedAt = new Date() } = {}) {
+  const providerLink = item.providers?.link;
+  const isMovie = item.documentaryType === "movie";
+  const isSeason = item.documentaryType === "season";
+  const links = [
+    item.trailerUrl ? `[Trailer](${item.trailerUrl})` : null,
+    item.imdbId ? `[IMDb${isMovie ? "" : " – serie"}](https://www.imdb.com/title/${item.imdbId}/)` : null,
+    `[TMDb](${item.tmdbUrl})`,
+    providerLink ? `[Unde poate fi urmărit](${providerLink})` : null
+  ].filter(Boolean).join(" • ");
+  const platforms = item.providers?.subscription?.length
+    ? item.providers.subscription.join(", ")
+    : "Disponibilitatea nu este încă listată";
+  const scoreScope = isMovie ? "" : " (serie)";
+  const fields = [
+    { name: "🎞️ Tip", value: documentaryTypeLabel(item), inline: true },
+    { name: isSeason ? "🗓️ Premiera sezonului" : "🗓️ Premieră", value: formatRomanianDate(documentaryDate(item)), inline: true },
+    {
+      name: `📺 Disponibil în ${regionName(item.watchRegion ?? item.providers?.region ?? "RO")}`,
+      value: truncate(platforms, 1024),
+      inline: false
+    }
+  ];
+
+  if (isMovie) {
+    fields.push({ name: "⏱️ Durată", value: item.runtime ? `${item.runtime} min` : "Neanunțată", inline: true });
+  } else {
+    fields.push(
+      { name: "🎞️ Episoade", value: item.episodeCount || item.numberOfEpisodes ? String(item.episodeCount ?? item.numberOfEpisodes) : "Neanunțate", inline: true },
+      { name: "⏱️ Durată episod", value: item.episodeRuntime ? `${item.episodeRuntime} min` : "Neanunțată", inline: true }
+    );
+  }
+  fields.push(
+    { name: "🎭 Genuri", value: item.genres?.length ? item.genres.join(", ") : "Documentar", inline: false },
+    {
+      name: `⭐ IMDb${scoreScope}`,
+      value: ratings.imdb ? `${ratings.imdb}/10${ratings.imdbVotes ? ` · ${ratings.imdbVotes} voturi` : ""}` : "Încă neevaluat",
+      inline: true
+    },
+    { name: `🍅 Rotten Tomatoes${scoreScope}`, value: rating(ratings.rottenTomatoes), inline: true },
+    { name: `Ⓜ️ Metacritic${scoreScope}`, value: rating(ratings.metacritic), inline: true }
+  );
+
+  if (isSeason && item.seasonName && !new RegExp(`^(season|sezon(?:ul)?)\\s*${item.seasonNumber}$`, "i").test(item.seasonName)) {
+    fields.push({ name: "📖 Titlul sezonului", value: truncate(item.seasonName, 256), inline: false });
+  }
+  if (item.networks?.length) {
+    fields.push({ name: "📡 Rețea originală", value: truncate(item.networks.join(", "), 1024), inline: false });
+  }
+  if (item.originalTitle && item.originalTitle !== item.title) {
+    fields.push({ name: "🎥 Titlu original", value: truncate(item.originalTitle, 256), inline: false });
+  }
+
+  const year = yearFromIso(documentaryDate(item));
+  const titleSuffix = isSeason ? ` — Sezonul ${item.seasonNumber}` : year ? ` (${year})` : "";
+  return {
+    color: GOLD,
+    title: truncate(`🎥 ${item.title}${titleSuffix}`, 256),
+    url: item.tmdbUrl,
+    description: `${truncate(item.overview, 900)}\n\n${links}`,
+    fields,
+    ...(item.posterUrl ? { thumbnail: { url: item.posterUrl } } : {}),
+    footer: {
+      text: `Le Cinephiles • Platforme: JustWatch via TMDb • Scoruri: OMDb${isMovie ? "" : " (seria în ansamblu)"} • Verificat ${new Intl.DateTimeFormat("ro-RO", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Europe/Bucharest"
+      }).format(updatedAt)}`
+    },
+    timestamp: updatedAt.toISOString()
+  };
+}

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildDocumentaryEmbed,
+  buildDocumentariesHeader,
   buildMovieEmbed,
   buildReturningSeasonEmbed,
   buildReturningSeasonsHeader,
@@ -119,4 +121,78 @@ test("embed-ul sezonului nou separă premiera și etichetează scorurile serialu
   assert.match(embed.footer.text, /Scoruri generale ale serialului/);
   assert.match(header, /Sezoanele noi/);
   assert.match(header, /serialului în ansamblu/);
+});
+
+test("secțiunea documentarelor include tipul, platforma și atribuirea JustWatch", () => {
+  const documentary = {
+    tmdbId: 40,
+    imdbId: "tt4040404",
+    documentaryType: "movie",
+    title: "Documentar de test",
+    originalTitle: "Test Documentary",
+    overview: "Un documentar despre cinema.",
+    releaseDate: "2026-08-14",
+    runtime: 95,
+    genres: ["Documentar"],
+    genreIds: [99],
+    posterUrl: "https://example.com/documentary.jpg",
+    trailerUrl: "https://youtube.com/watch?v=documentary",
+    tmdbUrl: "https://www.themoviedb.org/movie/40",
+    watchRegion: "RO",
+    providers: {
+      region: "RO",
+      link: "https://www.themoviedb.org/movie/40/watch",
+      subscription: ["Netflix"]
+    }
+  };
+  const ratings = {
+    imdb: "8.0",
+    imdbVotes: "2,000",
+    rottenTomatoes: "91%",
+    metacritic: "78/100"
+  };
+  const embed = buildDocumentaryEmbed(documentary, ratings, {
+    updatedAt: new Date("2026-08-08T10:00:00Z")
+  });
+  const header = buildDocumentariesHeader(
+    { startDate: "2026-08-08", endDate: "2026-08-14" },
+    { watchRegion: "RO" }
+  );
+
+  assert.match(embed.title, /Documentar de test/);
+  assert.equal(embed.fields.find((field) => field.name === "🎞️ Tip").value, "Film documentar");
+  assert.equal(embed.fields.find((field) => field.name.includes("Disponibil")).value, "Netflix");
+  assert.equal(embed.fields.find((field) => field.name === "⭐ IMDb").value, "8.0/10 · 2,000 voturi");
+  assert.match(embed.footer.text, /JustWatch/);
+  assert.match(header, /Documentarele noi/);
+  assert.match(header, /România/);
+});
+
+test("cardul unui sezon documentar marchează scorurile ca generale ale seriei", () => {
+  const season = {
+    tmdbId: 41,
+    imdbId: "tt4141414",
+    documentaryType: "season",
+    title: "Planet Test",
+    originalTitle: "Planet Test",
+    overview: "Un nou sezon documentar.",
+    seriesFirstAirDate: "2020-01-10",
+    seasonNumber: 2,
+    seasonName: "Oceans",
+    seasonAirDate: "2026-08-12",
+    episodeCount: 6,
+    episodeRuntime: 50,
+    genres: ["Documentar"],
+    genreIds: [99],
+    tmdbUrl: "https://www.themoviedb.org/tv/41/season/2",
+    providers: { region: "RO", subscription: ["Disney Plus"] },
+    watchRegion: "RO"
+  };
+  const embed = buildDocumentaryEmbed(season, { imdb: "8.6" }, {
+    updatedAt: new Date("2026-08-08T10:00:00Z")
+  });
+
+  assert.match(embed.title, /Sezonul 2/);
+  assert.equal(embed.fields.find((field) => field.name === "⭐ IMDb (serie)").value, "8.6/10");
+  assert.match(embed.footer.text, /seria în ansamblu/);
 });

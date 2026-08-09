@@ -1,9 +1,9 @@
 {
   "name": "le-projectionniste",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Editorial Discord automation for curated international films, new streaming series, and returning-season premieres, powered by TMDb and OMDb.",
+  "description": "Editorial Discord automation for curated films, series, returning seasons, and streaming documentaries, powered by TMDb and OMDb.",
   "engines": {
     "node": ">=20.0.0"
   },
@@ -11,9 +11,11 @@
     "start": "node src/index.js",
     "post-now": "node src/cli.js publish",
     "post-tv": "node src/cli.js publish-tv",
+    "post-docs": "node src/cli.js publish-docs",
     "refresh": "node src/cli.js refresh",
     "preview": "node src/cli.js preview",
     "preview-tv": "node src/cli.js preview-tv",
+    "preview-docs": "node src/cli.js preview-docs",
     "check": "node --check src/index.js && node --check src/cli.js",
     "test": "node --test"
   },

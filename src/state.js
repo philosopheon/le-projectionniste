@@ -1,17 +1,26 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const EMPTY_STATE = { version: 3, posted: {}, postedSeries: {}, postedSeasons: {} };
+const EMPTY_STATE = {
+  version: 4,
+  posted: {},
+  postedSeries: {},
+  postedSeasons: {},
+  postedDocumentaries: {}
+};
 
 export async function loadState(filePath) {
   try {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return {
-      version: 3,
+      version: 4,
       posted: parsed.posted && typeof parsed.posted === "object" ? parsed.posted : {},
       postedSeries: parsed.postedSeries && typeof parsed.postedSeries === "object" ? parsed.postedSeries : {},
-      postedSeasons: parsed.postedSeasons && typeof parsed.postedSeasons === "object" ? parsed.postedSeasons : {}
+      postedSeasons: parsed.postedSeasons && typeof parsed.postedSeasons === "object" ? parsed.postedSeasons : {},
+      postedDocumentaries: parsed.postedDocumentaries && typeof parsed.postedDocumentaries === "object"
+        ? parsed.postedDocumentaries
+        : {}
     };
   } catch (error) {
     if (error.code === "ENOENT") return structuredClone(EMPTY_STATE);
@@ -36,4 +45,10 @@ export function seriesStateKey(tmdbId) {
 
 export function seasonStateKey(tmdbId, seasonNumber) {
   return `tmdb-tv:${tmdbId}:season:${seasonNumber}`;
+}
+
+export function documentaryStateKey(type, tmdbId, seasonNumber = null) {
+  if (type === "season") return `tmdb-documentary:tv:${tmdbId}:season:${seasonNumber}`;
+  if (type === "series") return `tmdb-documentary:tv:${tmdbId}`;
+  return `tmdb-documentary:movie:${tmdbId}`;
 }
