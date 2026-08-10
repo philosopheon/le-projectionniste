@@ -16,6 +16,11 @@ import {
 import { releaseWindow, yearFromIso } from "./lib/dates.js";
 import { sleep } from "./lib/http.js";
 import {
+  mobileCatalogCounts,
+  pruneMobileCatalog,
+  upsertMobileCatalog
+} from "./mobile-catalog.js";
+import {
   documentaryStateKey,
   episodeStateKey,
   loadState,
@@ -882,6 +887,52 @@ export async function backfillFeed(config) {
   );
 
   return { added: addedMovies, addedMovies };
+}
+
+export async function refreshMobileCatalog(config) {
+  if (!(config.mobileCatalogEnabled ?? true)) {
+    console.log("Catalogul mobil zilnic este dezactivat.");
+    return { updated: false };
+  }
+
+  const state = await loadState(config.stateFile);
+  const movieResult = await collectMovies(config);
+  const seriesResult = (config.enableTv ?? true)
+    ? await collectSeries(config)
+    : { series: [] };
+  const seasonResult = (config.enableTv ?? true) && (config.enableReturningSeasons ?? true)
+    ? await collectReturningSeasons(config)
+    : { returningSeasons: [] };
+  const episodeResult = (config.enableTv ?? true) && (config.enableEpisodes ?? true)
+    ? await collectEpisodes(config)
+    : { episodes: [] };
+  const documentaryResult = (config.enableDocumentaries ?? true)
+    ? await collectDocumentaries(config)
+    : { documentaries: [] };
+  const now = new Date();
+
+  upsertMobileCatalog(state.mobileCatalog, {
+    movies: movieResult.movies,
+    series: seriesResult.series,
+    seasons: seasonResult.returningSeasons,
+    episodes: episodeResult.episodes,
+    documentaries: documentaryResult.documentaries
+  }, { now });
+
+  const removed = pruneMobileCatalog(state.mobileCatalog, {
+    now,
+    retentionDays: config.mobileFeedRetentionDays ?? 90,
+    episodeRetentionDays: config.mobileEpisodeRetentionDays ?? 28
+  });
+  await saveState(config.stateFile, state);
+
+  const counts = mobileCatalogCounts(state.mobileCatalog);
+  console.log(
+    `Catalog mobil actualizat: ${counts.movies} filme, ${counts.series} seriale, `
+    + `${counts.seasons} sezoane, ${counts.episodes} episoade și `
+    + `${counts.documentaries} documentare.`
+  );
+  return { updated: true, counts, removed, updatedAt: state.mobileCatalog.updatedAt };
 }
 
 export async function publishWeeklySeries(config, { force = false } = {}) {

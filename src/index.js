@@ -1,7 +1,7 @@
 import cron from "node-cron";
 import { startApiServer, stopApiServer } from "./api.js";
 import { config, validateConfig } from "./config.js";
-import { publishWeekly, refreshRatings } from "./jobs.js";
+import { publishWeekly, refreshMobileCatalog, refreshRatings } from "./jobs.js";
 
 validateConfig();
 
@@ -10,6 +10,9 @@ if (!cron.validate(config.publishCron)) {
 }
 if (!cron.validate(config.refreshCron)) {
   throw new Error(`REFRESH_CRON nu este valid: ${config.refreshCron}`);
+}
+if (config.mobileCatalogEnabled && !cron.validate(config.mobileCatalogCron)) {
+  throw new Error(`MOBILE_CATALOG_CRON nu este valid: ${config.mobileCatalogCron}`);
 }
 
 const running = new Set();
@@ -42,8 +45,21 @@ const refreshTask = cron.schedule(
   { timezone: config.timezone }
 );
 
+const catalogTask = config.mobileCatalogEnabled
+  ? cron.schedule(
+      config.mobileCatalogCron,
+      () => runExclusive("catalog mobil", refreshMobileCatalog),
+      { timezone: config.timezone }
+    )
+  : null;
+
 console.log(`Le Projectionniste este activ. Fus orar: ${config.timezone}`);
 console.log(`Publicare: ${config.publishCron} | Actualizare scoruri: ${config.refreshCron}`);
+console.log(
+  config.mobileCatalogEnabled
+    ? `Catalog mobil: ${config.mobileCatalogCron}`
+    : "Catalogul mobil zilnic este dezactivat."
+);
 console.log(`Limbă Discord: ${config.outputLanguage} | TMDb: ${config.language} + ${config.fallbackLanguage}`);
 
 if (config.runOnStart) {
@@ -58,6 +74,7 @@ async function shutdown(signal) {
   console.log(`\n${signal}: opresc Le Projectionniste.`);
   publishTask.stop();
   refreshTask.stop();
+  catalogTask?.stop();
   await stopApiServer(apiServer);
   process.exit(0);
 }

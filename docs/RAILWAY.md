@@ -14,7 +14,7 @@ Railway can run Le Projectionniste as a continuously active scheduler and serve 
 npm start
 ```
 
-The scheduler itself runs in the background. Version 0.5.0 also serves films, series, seasons, weekly episodes, and documentaries through the mobile feed, so a public Railway domain is required for the companion app.
+The scheduler itself runs in the background. Version 0.6.0 also maintains a daily catalog of films, series, seasons, weekly episodes, and documentaries for the mobile app, so a public Railway domain is required for the companion app.
 
 ## 2. Add environment variables
 
@@ -27,6 +27,10 @@ OMDB_API_KEY=your_omdb_api_key
 TIMEZONE=Europe/Bucharest
 PUBLISH_CRON=0 18 * * 4
 REFRESH_CRON=30 18 * * *
+MOBILE_CATALOG_ENABLED=true
+MOBILE_CATALOG_CRON=0 9 * * *
+MOBILE_FEED_RETENTION_DAYS=90
+MOBILE_EPISODE_RETENTION_DAYS=28
 OUTPUT_LANGUAGE=bilingual
 TMDB_LANGUAGE=en-US
 TMDB_FALLBACK_LANGUAGE=ro-RO
@@ -73,7 +77,7 @@ The matching variable must remain:
 STATE_FILE=/app/data/state.json
 ```
 
-Without a persistent volume, a deployment can erase both the publication history and the mobile feed. Version 0.5.0 migrates the existing state and preserves all previously published films, series, seasons, and documentaries while adding episode-level duplicate prevention.
+Without a persistent volume, a deployment can erase both the publication history and the mobile feed. Version 0.6.0 migrates the existing state and preserves publication history while adding the independent daily mobile catalog.
 
 For bilingual output, keep these three values together:
 
@@ -102,7 +106,7 @@ https://your-service.up.railway.app/health
 https://your-service.up.railway.app/api/v1/releases
 ```
 
-The second address must return the already-published selection from `/app/data/state.json`. It intentionally excludes webhook URLs, API keys, and Discord message IDs.
+The second address returns the retained mobile catalog together with qualifying Discord publication history from `/app/data/state.json`. It intentionally excludes webhook URLs, API keys, and Discord message IDs.
 
 ## 5. Verify the deployment
 
@@ -111,9 +115,19 @@ Open the Railway deployment logs. A successful start displays:
 ```text
 Le Projectionniste este activ. Fus orar: Europe/Bucharest
 API mobil activ: http://0.0.0.0:<port>/api/v1/releases
+Catalog mobil: 0 9 * * *
 ```
 
 The process must remain active for the built-in `node-cron` schedules to run. Use `railway ssh` and run publication commands inside `/app` when you want to publish manually; this ensures that `/app/data/state.json` on the persistent Railway Volume is updated. Do not publish from a separate local state file when Railway is the production instance.
+
+After the first version 0.6.0 deployment, populate the catalog immediately from Railway SSH:
+
+```text
+cd /app
+npm run refresh-mobile-feed
+```
+
+This command does not post to Discord. Afterwards the catalog refreshes daily at 09:00 in `TIMEZONE`; Discord publication remains Thursday at 18:00 and the rating/platform refresh remains daily at 18:30.
 
 ## Updating
 

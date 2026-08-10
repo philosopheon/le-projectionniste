@@ -1,6 +1,6 @@
 {
   "name": "le-projectionniste",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "Editorial Discord automation and read-only mobile feed for curated films, series, returning seasons, and streaming documentaries.",
@@ -17,6 +17,7 @@
     "repost-docs": "node src/cli.js republish-docs",
     "refresh": "node src/cli.js refresh",
     "backfill-feed": "node src/cli.js backfill-feed",
+    "refresh-mobile-feed": "node src/cli.js refresh-mobile-feed",
     "preview": "node src/cli.js preview",
     "preview-tv": "node src/cli.js preview-tv",
     "preview-docs": "node src/cli.js preview-docs",

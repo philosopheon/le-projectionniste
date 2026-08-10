@@ -24,7 +24,7 @@ Le Projectionniste is a private, non-commercial Discord film-and-television cura
 
 Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series, new seasons, weekly episodes of returning series, and documentary premieres available by subscription in a configured country. It publishes separate curated sections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
 
-Version 0.5.1 adds a dedicated weekly-episode selection for ongoing series and exposes those cards through the read-only mobile feed introduced in 0.4.0. The feed also includes the original language already stored with each release, enabling accurate client-side filters such as Anime without exposing any private credentials. Discord message IDs, the webhook, and API keys are never returned.
+Version 0.6.0 separates the weekly Discord publication from a daily mobile catalog. The bot still publishes its editorial selection to Discord once per week, while the mobile catalog searches for fresh films, series, seasons, episodes, and documentaries every day without sending another Discord message. Long-form entries are retained for 90 days and episodes for 28 days by default. Discord message IDs, the webhook, and API keys are never returned.
 
 Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
@@ -54,16 +54,18 @@ Le Projectionniste uses a restricted Discord webhook. It is not a traditional Di
 - stores message state locally to prevent duplicate posts;
 - supports English, Romanian, or bilingual English–Romanian Discord output;
 - provides explicit force-repost commands for replacing a current selection after changing presentation language.
-- serves the already-published selection to the mobile application through a versioned read-only API;
+- refreshes a separate mobile catalog every day without posting to Discord;
+- retains films, series, seasons, and documentaries for 90 days and episodes for 28 days by default;
+- serves both the mobile catalog and qualifying Discord publication history through a versioned read-only API;
 - exposes public poster, rating, platform, and source data without exposing Discord or API secrets.
 
 ## How selection works
 
-Version 0.5.0 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
+Version 0.6.0 monitors theatrical release calendars in the United States, United Kingdom, France, Germany, Italy, Spain, Romania, Canada, Australia, Japan, South Korea, and India.
 
 A film opening in several monitored markets during the same week receives a stronger editorial signal. The algorithm does not automatically favor English-language films. It may publish fewer than 10 titles when a week does not contain enough well-documented releases.
 
-The television selection is regional. By default, version 0.5.0 publishes up to five completely new series, up to five returning seasons, and up to ten episodes from ongoing series with an approximately weekly cadence. Only subscription services listed for Romania are accepted. Episode 1 is excluded from the weekly-episode section because it is already represented by the new-series or new-season selection.
+The television selection is regional. By default, version 0.6.0 publishes up to five completely new series, up to five returning seasons, and up to ten episodes from ongoing series with an approximately weekly cadence. Only subscription services listed for Romania are accepted. Episode 1 is excluded from the weekly-episode section because it is already represented by the new-series or new-season selection.
 
 The documentary section combines up to five new documentary films, new docuseries, and season 2+ documentary premieres. A candidate must use TMDb's Documentary genre, have the essential editorial metadata, and be listed on a subscription platform in the configured region. Ratings for a docuseries or one of its seasons are explicitly labelled as overall series ratings. The bot may publish fewer titles when availability or essential metadata cannot be verified.
 
@@ -119,9 +121,11 @@ The default schedule uses the `Europe/Bucharest` time zone:
 ```env
 PUBLISH_CRON=0 18 * * 4
 REFRESH_CRON=30 18 * * *
+MOBILE_CATALOG_CRON=0 9 * * *
 ```
 
 - weekly publication: Thursday at 18:00;
+- mobile catalog discovery: every day at 09:00;
 - rating and streaming-availability refresh: every day at 18:30.
 
 ## Editorial configuration
@@ -160,6 +164,11 @@ DOCUMENTARY_CANDIDATE_POOL=20
 DOCUMENTARY_MIN_RUNTIME=40
 REQUIRE_DOCUMENTARY_IMDB_ID=false
 INCLUDE_RETURNING_DOCUMENTARY_SEASONS=true
+
+MOBILE_CATALOG_ENABLED=true
+MOBILE_CATALOG_CRON=0 9 * * *
+MOBILE_FEED_RETENTION_DAYS=90
+MOBILE_EPISODE_RETENTION_DAYS=28
 ```
 
 Country values in `RELEASE_MARKETS` use two-letter country codes. `OUTPUT_LANGUAGE` accepts `en`, `ro`, or `bilingual`. For bilingual output, keep `TMDB_LANGUAGE=en-US` and `TMDB_FALLBACK_LANGUAGE=ro-RO`; the two TMDb languages must be different.
@@ -181,6 +190,7 @@ Country values in `RELEASE_MARKETS` use two-letter country codes. `OUTPUT_LANGUA
 | `npm run repost-docs` | Force-publishes the current documentary selection again |
 | `npm run refresh` | Rechecks and updates ratings and streaming platforms |
 | `npm run backfill-feed` | Adds the current movie selection to the mobile feed without posting to Discord |
+| `npm run refresh-mobile-feed` | Refreshes the complete mobile catalog without posting to Discord |
 | `npm start` | Starts the automatic scheduler |
 | `npm test` | Runs the automated test suite |
 | `npm run check` | Checks the Node.js entry points for syntax errors |
@@ -188,6 +198,8 @@ Country values in `RELEASE_MARKETS` use two-letter country codes. `OUTPUT_LANGUA
 Repost commands intentionally bypass duplicate prevention and do not delete older Discord messages. Remove the obsolete messages manually after confirming that the replacement posts are correct. The persistent state is updated to point to the newly published cards.
 
 `backfill-feed` is intended for recovering a mobile feed after publication history was lost or predates the public API. It stores the current movie selection in `STATE_FILE` without sending or editing Discord messages. Running it again is safe: films already present in the feed are skipped.
+
+`refresh-mobile-feed` runs the complete mobile discovery process immediately. It updates the persistent catalog and retention windows but never sends, edits, or deletes a Discord message. Use it once after deploying version 0.6.0 to populate the catalog immediately; the daily schedule handles subsequent updates.
 
 ## Deployment
 
@@ -204,15 +216,19 @@ While the scheduler is running, the same Node.js process serves two public, read
 | `GET /health` | Lightweight deployment health check |
 | `GET /api/v1/releases` | Published movies, series, seasons, episodes, and documentaries, including original-language metadata |
 
-The feed is generated from the persistent `STATE_FILE`; it does not perform a new TMDb search and does not publish anything to Discord. Configure the public behavior with:
+The feed is generated from the persistent `STATE_FILE`; HTTP requests do not trigger TMDb searches and never publish anything to Discord. A separate daily scheduler refreshes the stored catalog. Configure the public behavior with:
 
 ```env
 API_ENABLED=true
 API_CORS_ORIGIN=*
 API_MAX_ITEMS=100
+MOBILE_CATALOG_ENABLED=true
+MOBILE_CATALOG_CRON=0 9 * * *
+MOBILE_FEED_RETENTION_DAYS=90
+MOBILE_EPISODE_RETENTION_DAYS=28
 ```
 
-Railway supplies `PORT` automatically. The server listens on `0.0.0.0:$PORT`, so do not hard-code a production port. The mobile app needs only the Railway HTTPS domain and never receives TMDb, OMDb, or Discord credentials.
+Railway supplies `PORT` automatically. The server listens on `0.0.0.0:$PORT`, so do not hard-code a production port. The mobile app needs only the Railway HTTPS domain and never receives TMDb, OMDb, or Discord credentials. Watchlist entries are stored separately on each device and are not affected by server retention.
 
 ## Security
 

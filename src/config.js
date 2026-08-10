@@ -39,6 +39,8 @@ export const config = Object.freeze({
   timezone: text("TIMEZONE", "Europe/Bucharest"),
   publishCron: text("PUBLISH_CRON", "0 18 * * 4"),
   refreshCron: text("REFRESH_CRON", "30 18 * * *"),
+  mobileCatalogEnabled: boolean("MOBILE_CATALOG_ENABLED", true),
+  mobileCatalogCron: text("MOBILE_CATALOG_CRON", "0 9 * * *"),
   maxMovies: integer("MAX_MOVIES", 10, { min: 1, max: 20 }),
   lookaheadDays: integer("LOOKAHEAD_DAYS", 7, { min: 1, max: 31 }),
   discoveryPages: integer("DISCOVERY_PAGES", 2, { min: 1, max: 5 }),
@@ -76,6 +78,8 @@ export const config = Object.freeze({
   port: integer("PORT", 3000, { min: 0, max: 65535 }),
   apiCorsOrigin: text("API_CORS_ORIGIN", "*"),
   apiMaxItems: integer("API_MAX_ITEMS", 100, { min: 1, max: 500 }),
+  mobileFeedRetentionDays: integer("MOBILE_FEED_RETENTION_DAYS", 90, { min: 7, max: 365 }),
+  mobileEpisodeRetentionDays: integer("MOBILE_EPISODE_RETENTION_DAYS", 28, { min: 7, max: 90 }),
   stateFile: path.resolve(process.cwd(), text("STATE_FILE", "data/state.json"))
 });
 

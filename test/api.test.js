@@ -9,7 +9,7 @@ import { saveState } from "../src/state.js";
 
 function sampleState() {
   return {
-    version: 5,
+    version: 6,
     posted: {
       "tmdb:10": {
         tmdbId: 10,
@@ -101,12 +101,20 @@ function sampleState() {
         }
       }
     },
-    postedDocumentaries: {}
+    postedDocumentaries: {},
+    mobileCatalog: {
+      updatedAt: null,
+      movies: {},
+      series: {},
+      seasons: {},
+      episodes: {},
+      documentaries: {}
+    }
   };
 }
 
 test("fluxul public expune selecția și posterele fără date Discord private", () => {
-  const feed = buildPublicFeed(sampleState());
+  const feed = buildPublicFeed(sampleState(), { now: new Date("2026-08-10T12:00:00.000Z") });
 
   assert.equal(feed.society, "Les Cinephiles");
   assert.equal(feed.count, 3);
@@ -121,6 +129,52 @@ test("fluxul public expune selecția și posterele fără date Discord private",
   assert.equal(feed.categories.movies[0].ratings.rottenTomatoes, "91%");
   assert.equal(JSON.stringify(feed).includes("discord-secret-message-id"), false);
   assert.equal("messageId" in feed.categories.movies[0], false);
+});
+
+test("fluxul combină selecția Discord cu catalogul zilnic și aplică retenția", () => {
+  const state = sampleState();
+  state.mobileCatalog.updatedAt = "2026-08-10T09:00:00.000Z";
+  state.mobileCatalog.movies["tmdb:10"] = {
+    tmdbId: 10,
+    firstSeenAt: "2026-08-10T09:00:00.000Z",
+    lastSeenAt: "2026-08-10T09:00:00.000Z",
+    lastCheckedAt: "2026-08-10T09:00:00.000Z",
+    ratings: { imdb: "8.4" },
+    movie: {
+      ...state.posted["tmdb:10"].movie,
+      overview: "A fresher synopsis from the daily catalog.",
+      localizations: {
+        ...state.posted["tmdb:10"].movie.localizations,
+        primary: {
+          ...state.posted["tmdb:10"].movie.localizations.primary,
+          overview: "A fresher synopsis from the daily catalog."
+        }
+      }
+    }
+  };
+  state.mobileCatalog.movies["tmdb:99"] = {
+    tmdbId: 99,
+    firstSeenAt: "2026-01-01T09:00:00.000Z",
+    lastSeenAt: "2026-01-01T09:00:00.000Z",
+    movie: {
+      tmdbId: 99,
+      title: "Expired Film",
+      releaseDate: "2026-01-01",
+      posterUrl: "https://image.tmdb.org/t/p/w500/expired.jpg"
+    }
+  };
+
+  const feed = buildPublicFeed(state, {
+    now: new Date("2026-08-10T12:00:00.000Z"),
+    retentionDays: 90,
+    episodeRetentionDays: 28
+  });
+
+  assert.equal(feed.catalogUpdatedAt, "2026-08-10T09:00:00.000Z");
+  assert.equal(feed.categories.movies.length, 1);
+  assert.equal(feed.categories.movies[0].overview, "A fresher synopsis from the daily catalog.");
+  assert.equal(feed.categories.movies[0].ratings.imdb, "8.4");
+  assert.equal(feed.categories.movies[0].feedSource, "catalog");
 });
 
 test("API-ul servește health și lista persistentă cu CORS", async (t) => {
