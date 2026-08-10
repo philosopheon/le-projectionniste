@@ -27,6 +27,7 @@ function sampleState() {
           imdbId: "tt0000010",
           title: "The Published Film",
           originalTitle: "The Published Film",
+          originalLanguage: "ja",
           overview: "A film already published on Discord.",
           releaseDate: "2026-08-12",
           posterUrl: "https://image.tmdb.org/t/p/w500/published.jpg",
@@ -112,6 +113,7 @@ test("fluxul public expune selecția și posterele fără date Discord private",
   assert.equal(feed.releases[0].kind, "episode");
   assert.equal(feed.categories.movies[0].posterUrl, "https://image.tmdb.org/t/p/w500/published.jpg");
   assert.equal(feed.categories.movies[0].titleSecondary, "Filmul publicat");
+  assert.equal(feed.categories.movies[0].originalLanguage, "ja");
   assert.deepEqual(feed.categories.series[0].platforms, ["Netflix"]);
   assert.equal(feed.categories.episodes[0].episodeNumber, 5);
   assert.match(feed.categories.episodes[0].subtitle, /S02E05/);
