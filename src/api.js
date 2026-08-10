@@ -56,6 +56,7 @@ function publicRelease(entry, item, kind) {
     title: firstNonEmpty(primary?.title, item.title, item.originalTitle),
     titleSecondary: firstNonEmpty(secondary?.title),
     originalTitle: firstNonEmpty(item.originalTitle),
+    originalLanguage: firstNonEmpty(item.originalLanguage),
     subtitle: subtitle(item, kind),
     overview: firstNonEmpty(primary?.overview, item.overview),
     overviewSecondary: firstNonEmpty(secondary?.overview),

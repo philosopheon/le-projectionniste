@@ -24,7 +24,7 @@ Le Projectionniste is a private, non-commercial Discord film-and-television cura
 
 Each week, the bot monitors theatrical release calendars across multiple international markets and identifies brand-new streaming series, new seasons, weekly episodes of returning series, and documentary premieres available by subscription in a configured country. It publishes separate curated sections directly to Discord. Rather than listing every available title, it applies editorial ranking based on release reach, platform availability, popularity, metadata completeness, trailers, and existing ratings.
 
-Version 0.5.0 adds a dedicated weekly-episode selection for ongoing series and exposes those cards through the read-only mobile feed introduced in 0.4.0. Discord message IDs, the webhook, and API keys are never returned.
+Version 0.5.1 adds a dedicated weekly-episode selection for ongoing series and exposes those cards through the read-only mobile feed introduced in 0.4.0. The feed also includes the original language already stored with each release, enabling accurate client-side filters such as Anime without exposing any private credentials. Discord message IDs, the webhook, and API keys are never returned.
 
 Le Projectionniste uses a restricted Discord webhook. It is not a traditional Discord bot account, does not require Administrator permissions, and cannot access private conversations or unrelated server channels.
 
@@ -202,7 +202,7 @@ While the scheduler is running, the same Node.js process serves two public, read
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | Lightweight deployment health check |
-| `GET /api/v1/releases` | Published movies, series, seasons, and documentaries |
+| `GET /api/v1/releases` | Published movies, series, seasons, episodes, and documentaries, including original-language metadata |
 
 The feed is generated from the persistent `STATE_FILE`; it does not perform a new TMDb search and does not publish anything to Discord. Configure the public behavior with:
 

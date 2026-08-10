@@ -1,6 +1,6 @@
 {
   "name": "le-projectionniste",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Editorial Discord automation and read-only mobile feed for curated films, series, returning seasons, and streaming documentaries.",
