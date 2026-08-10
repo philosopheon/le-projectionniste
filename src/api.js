@@ -76,29 +76,81 @@ function publicRelease(entry, item, kind) {
       rottenTomatoes: entry.ratings?.rottenTomatoes ?? null,
       metacritic: entry.ratings?.metacritic ?? null
     },
-    postedAt: entry.postedAt ?? null
+    postedAt: entry.postedAt ?? entry.firstSeenAt ?? entry.lastSeenAt ?? null,
+    updatedAt: entry.lastCheckedAt ?? entry.lastSeenAt ?? entry.postedAt ?? null,
+    feedSource: entry.messageId ? "discord" : "catalog"
   };
 }
 
-function normalizeEntries(entries, itemKey, kind, maxItems) {
-  return Object.values(entries ?? {})
-    .map((entry) => publicRelease(entry, entry?.[itemKey], kind))
-    .filter(Boolean)
+function cutoffIso(now, retentionDays) {
+  const cutoff = new Date(now);
+  cutoff.setUTCHours(0, 0, 0, 0);
+  cutoff.setUTCDate(cutoff.getUTCDate() - retentionDays);
+  return cutoff.toISOString().slice(0, 10);
+}
+
+function normalizeEntries(sources, itemKey, kind, maxItems, cutoff) {
+  const releases = new Map();
+  for (const entries of sources) {
+    for (const entry of Object.values(entries ?? {})) {
+      const release = publicRelease(entry, entry?.[itemKey], kind);
+      if (!release || !release.releaseDate || release.releaseDate < cutoff) continue;
+      const previous = releases.get(release.id);
+      if (!previous || String(release.updatedAt ?? "") >= String(previous.updatedAt ?? "")) {
+        releases.set(release.id, release);
+      }
+    }
+  }
+
+  return [...releases.values()]
     .sort((a, b) => String(b.postedAt ?? "").localeCompare(String(a.postedAt ?? "")))
     .slice(0, maxItems);
 }
 
-export function buildPublicFeed(state, { maxItems = 100 } = {}) {
+export function buildPublicFeed(state, {
+  maxItems = 100,
+  now = new Date(),
+  retentionDays = 90,
+  episodeRetentionDays = 28
+} = {}) {
+  const catalog = state.mobileCatalog ?? {};
+  const standardCutoff = cutoffIso(now, retentionDays);
+  const episodeCutoff = cutoffIso(now, episodeRetentionDays);
   const categories = {
-    movies: normalizeEntries(state.posted, "movie", "movie", maxItems),
-    series: normalizeEntries(state.postedSeries, "series", "series", maxItems),
-    seasons: normalizeEntries(state.postedSeasons, "season", "season", maxItems),
-    episodes: normalizeEntries(state.postedEpisodes, "episode", "episode", maxItems),
+    movies: normalizeEntries(
+      [state.posted, catalog.movies],
+      "movie",
+      "movie",
+      maxItems,
+      standardCutoff
+    ),
+    series: normalizeEntries(
+      [state.postedSeries, catalog.series],
+      "series",
+      "series",
+      maxItems,
+      standardCutoff
+    ),
+    seasons: normalizeEntries(
+      [state.postedSeasons, catalog.seasons],
+      "season",
+      "season",
+      maxItems,
+      standardCutoff
+    ),
+    episodes: normalizeEntries(
+      [state.postedEpisodes, catalog.episodes],
+      "episode",
+      "episode",
+      maxItems,
+      episodeCutoff
+    ),
     documentaries: normalizeEntries(
-      state.postedDocumentaries,
+      [state.postedDocumentaries, catalog.documentaries],
       "documentary",
       "documentary",
-      maxItems
+      maxItems,
+      standardCutoff
     )
   };
   const releases = Object.values(categories)
@@ -111,6 +163,11 @@ export function buildPublicFeed(state, { maxItems = 100 } = {}) {
   return {
     apiVersion: API_VERSION,
     generatedAt: new Date().toISOString(),
+    catalogUpdatedAt: catalog.updatedAt ?? null,
+    retention: {
+      standardDays: retentionDays,
+      episodeDays: episodeRetentionDays
+    },
     source: "Le Projectionniste",
     society: "Les Cinephiles",
     count: releases.length,
@@ -166,7 +223,9 @@ export function createApiHandler(config) {
       try {
         const state = await loadState(config.stateFile);
         sendJson(response, 200, buildPublicFeed(state, {
-          maxItems: config.apiMaxItems ?? 100
+          maxItems: config.apiMaxItems ?? 100,
+          retentionDays: config.mobileFeedRetentionDays ?? 90,
+          episodeRetentionDays: config.mobileEpisodeRetentionDays ?? 28
         }), corsOrigin);
       } catch (error) {
         console.error(`[api] ${error.stack ?? error.message}`);

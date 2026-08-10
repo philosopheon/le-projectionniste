@@ -1,30 +1,53 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+const EMPTY_MOBILE_CATALOG = {
+  updatedAt: null,
+  movies: {},
+  series: {},
+  seasons: {},
+  episodes: {},
+  documentaries: {}
+};
+
 const EMPTY_STATE = {
-  version: 5,
+  version: 6,
   posted: {},
   postedSeries: {},
   postedSeasons: {},
   postedEpisodes: {},
-  postedDocumentaries: {}
+  postedDocumentaries: {},
+  mobileCatalog: EMPTY_MOBILE_CATALOG
 };
+
+function objectOrEmpty(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function normalizeMobileCatalog(value) {
+  const catalog = objectOrEmpty(value);
+  return {
+    updatedAt: typeof catalog.updatedAt === "string" ? catalog.updatedAt : null,
+    movies: objectOrEmpty(catalog.movies),
+    series: objectOrEmpty(catalog.series),
+    seasons: objectOrEmpty(catalog.seasons),
+    episodes: objectOrEmpty(catalog.episodes),
+    documentaries: objectOrEmpty(catalog.documentaries)
+  };
+}
 
 export async function loadState(filePath) {
   try {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return {
-      version: 5,
-      posted: parsed.posted && typeof parsed.posted === "object" ? parsed.posted : {},
-      postedSeries: parsed.postedSeries && typeof parsed.postedSeries === "object" ? parsed.postedSeries : {},
-      postedSeasons: parsed.postedSeasons && typeof parsed.postedSeasons === "object" ? parsed.postedSeasons : {},
-      postedEpisodes: parsed.postedEpisodes && typeof parsed.postedEpisodes === "object"
-        ? parsed.postedEpisodes
-        : {},
-      postedDocumentaries: parsed.postedDocumentaries && typeof parsed.postedDocumentaries === "object"
-        ? parsed.postedDocumentaries
-        : {}
+      version: 6,
+      posted: objectOrEmpty(parsed.posted),
+      postedSeries: objectOrEmpty(parsed.postedSeries),
+      postedSeasons: objectOrEmpty(parsed.postedSeasons),
+      postedEpisodes: objectOrEmpty(parsed.postedEpisodes),
+      postedDocumentaries: objectOrEmpty(parsed.postedDocumentaries),
+      mobileCatalog: normalizeMobileCatalog(parsed.mobileCatalog)
     };
   } catch (error) {
     if (error.code === "ENOENT") return structuredClone(EMPTY_STATE);

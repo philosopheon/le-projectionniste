@@ -1,10 +1,10 @@
-# Le Projectionniste v0.5.0 — Episoade săptămânale și flux mobil
+# Le Projectionniste v0.6.0 — Catalog mobil actualizat zilnic
 
 [English documentation](README.md)
 
 **Le Projectionniste** publică automat în Discord cele mai importante premiere cinematografice internaționale, serialele complet noi, noile sezoane, episoadele săptămânale și documentarele disponibile prin abonament în România în următoarele șapte zile. Folosește TMDb pentru selecție, postere, sinopsis și trailere, JustWatch prin TMDb pentru platformele regionale, iar OMDb pentru scorurile IMDb, Rotten Tomatoes și Metacritic.
 
-Versiunea 0.5.0 adaugă o secțiune separată pentru episoadele serialelor difuzate aproximativ o dată pe săptămână și le include în API-ul public read-only al aplicației mobile. Nu expune ID-urile mesajelor Discord, webhook-ul sau cheile API.
+Versiunea 0.6.0 separă publicarea editorială săptămânală de pe Discord de catalogul aplicației mobile. Discord păstrează selecția săptămânală, iar catalogul mobil caută zilnic filme, seriale, sezoane, episoade și documentare noi fără să trimită încă un mesaj pe server. Titlurile lungi sunt păstrate implicit 90 de zile, iar episoadele 28 de zile. Nu expune ID-urile mesajelor Discord, webhook-ul sau cheile API.
 
 ## Ce face
 
@@ -32,6 +32,8 @@ Versiunea 0.5.0 adaugă o secțiune separată pentru episoadele serialelor difuz
 - poate publica în engleză, română sau în modul bilingv engleză–română;
 - oferă comenzi controlate de republicare după schimbarea limbii de prezentare.
 - oferă aplicației mobile lista reală deja publicată printr-un API versionat;
+- actualizează zilnic un catalog mobil separat, fără publicare pe Discord;
+- păstrează implicit filmele, serialele, sezoanele și documentarele 90 de zile, iar episoadele 28 de zile;
 - transmite numai date editoriale publice, fără secrete Discord, TMDb sau OMDb.
 
 ## O precizare despre Rotten Tomatoes
@@ -155,9 +157,11 @@ Sau pornește `start-bot.cmd` prin dublu click. Fereastra trebuie să rămână 
 TIMEZONE=Europe/Bucharest
 PUBLISH_CRON=0 18 * * 4
 REFRESH_CRON=30 18 * * *
+MOBILE_CATALOG_CRON=0 9 * * *
 ```
 
 - publicare: joi, 18:00;
+- actualizare catalog mobil: zilnic, 09:00;
 - actualizare scoruri și platforme: zilnic, 18:30.
 
 ## Comenzi
@@ -175,6 +179,7 @@ REFRESH_CRON=30 18 * * *
 | `npm.cmd run repost-docs` | Republică forțat documentarele curente |
 | `npm.cmd run refresh` | Verifică și actualizează ratingurile și platformele |
 | `npm.cmd run backfill-feed` | Adaugă selecția actuală de filme în aplicație fără publicare pe Discord |
+| `npm.cmd run refresh-mobile-feed` | Actualizează întregul catalog mobil fără publicare pe Discord |
 | `npm.cmd start` | Pornește programarea automată |
 | `npm.cmd test` | Rulează testele locale |
 
@@ -182,9 +187,11 @@ Comenzile `repost-*` ignoră intenționat protecția împotriva duplicatelor și
 
 Comanda `backfill-feed` este destinată recuperării fluxului mobil atunci când istoricul publicărilor s-a pierdut sau este mai vechi decât API-ul public. Salvează selecția actuală de filme în `STATE_FILE` fără să trimită ori să editeze mesaje Discord. Poate fi rulată din nou în siguranță: filmele deja existente sunt omise.
 
+Comanda `refresh-mobile-feed` execută imediat selecția completă pentru aplicația mobilă. Actualizează catalogul persistent și aplică perioadele de retenție, dar nu trimite, nu editează și nu șterge mesaje Discord. Ruleaz-o o singură dată după prima instalare a versiunii 0.6.0; apoi programarea zilnică preia actualizările.
+
 ## Cum interpretăm „lansări internaționale”
 
-Versiunea 0.5.0 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
+Versiunea 0.6.0 urmărește lansările cinematografice din Statele Unite, Regatul Unit, Franța, Germania, Italia, Spania, România, Canada, Australia, Japonia, Coreea de Sud și India. Un film prezent în mai multe piețe în aceeași săptămână primește prioritate, fără ca limba engleză să fie favorizată automat.
 
 Botul caută mai mulți candidați decât publică și păstrează numai lungmetrajele care au suficiente informații verificabile. Poate publica mai puțin de 10 titluri dacă săptămâna nu conține suficiente premiere relevante.
 
@@ -201,7 +208,7 @@ RELEASE_MARKETS=US,GB,FR,DE,IT,ES,RO,CA,AU,JP,KR,IN
 
 ## Cum sunt selectate serialele
 
-Versiunea 0.5.0 păstrează trei selecții TV distincte: seriale complet noi, sezoane 2+ care încep în următoarele șapte zile și episoade 2+ ale serialelor cu o cadență de aproximativ șapte zile. Episodul 1 nu este inclus în ultima secțiune, pentru a nu dubla premiera serialului sau a sezonului.
+Versiunea 0.6.0 păstrează trei selecții TV distincte: seriale complet noi, sezoane 2+ care încep în următoarele șapte zile și episoade 2+ ale serialelor cu o cadență de aproximativ șapte zile. Episodul 1 nu este inclus în ultima secțiune, pentru a nu dubla premiera serialului sau a sezonului.
 
 Ambele selecții cer poster, sinopsis și cel puțin o platformă disponibilă prin abonament în regiunea aleasă. Pentru un sezon nou, IMDb, Rotten Tomatoes și Metacritic sunt prezentate explicit ca scoruri ale serialului în ansamblu, deoarece OMDb nu garantează scoruri separate pentru fiecare sezon.
 
@@ -226,7 +233,7 @@ REQUIRE_STREAMING_PROVIDER=true
 
 ## Cum sunt selectate documentarele
 
-Versiunea 0.5.0 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
+Versiunea 0.6.0 combină într-o secțiune separată filmele documentare noi, docuseriile complet noi și sezoanele 2+ ale docuseriilor existente. Titlul trebuie să aibă genul oficial Documentary în TMDb, poster, sinopsis și cel puțin o platformă de abonament listată pentru România. Filmele documentare cunoscute cu o durată sub 40 de minute sunt omise implicit.
 
 Documentarele selectate nu mai apar în secțiunile generale de filme sau seriale. Pentru docuserii și sezoanele lor, scorurile IMDb, Rotten Tomatoes și Metacritic sunt marcate ca scoruri ale seriei în ansamblu.
 
